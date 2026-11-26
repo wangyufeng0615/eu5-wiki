@@ -1,0 +1,750 @@
+[
+ {
+  "id": "2026-11-26-ancient-cities",
+  "version": "1.3.1",
+  "date": "2026-11-26",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.3.0",
+  "to": "v1.3.1",
+  "title": {
+   "zh": "古城名",
+   "en": "Ancient city names"
+  },
+  "summary": {
+   "zh": "中东和前罗马疆域的 57 个地块写出了曾在此地的著名古城，如泰西封、庞贝、佩特拉、特洛伊和哈图沙；马赛、梅里达等今天的城市补上了古名。感谢 Apocalypto 和 Tricolore Royal 的建议。另外润色了其他语言约 600 条译文。",
+   "en": "57 tiles in the Middle East and the former Roman world now name the famous ancient cities that stood there, such as Ctesiphon, Pompeii, Petra, Troy and Hattusa; present-day cities such as Marseille and Mérida give their ancient names. Thanks to Apocalypto and Tricolore Royal for the suggestion. About 600 translated descriptions in other languages were also polished."
+  }
+ },
+ {
+  "id": "tiles-1.3.0",
+  "version": "1.3.0",
+  "date": "2026-11-23",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.5",
+  "to": "v1.3.0",
+  "title": {
+   "zh": "全部 11 种游戏语言",
+   "en": "All eleven game languages"
+  },
+  "summary": {
+   "zh": "新增俄语、西班牙语、巴西葡萄牙语、德语、日语、法语、波兰语、韩语、土耳其语。英文和中文内容不变。",
+   "en": "Added Russian, Spanish, Brazilian Portuguese, German, Japanese, French, Polish, Korean and Turkish. English and Chinese are unchanged."
+  }
+ },
+ {
+  "id": "tiles-1.2.5",
+  "version": "1.2.5",
+  "date": "2026-11-22",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.4",
+  "to": "v1.2.5",
+  "title": {
+   "zh": "阿拉斯加和新英格兰的后世城市",
+   "en": "Later cities in Alaska and New England"
+  },
+  "summary": {
+   "zh": "根据 Tricolore Royal 的反馈修订：阿拉斯加和新英格兰又有 15 个地块注明了后世城市；朱诺移到塔库宽，帕萨加萨基格改写为贝尔法斯特。",
+   "en": "Revised from feedback by Tricolore Royal: 15 more tiles in Alaska and New England name their later city; Juneau moves to T'aaku Kwáan, and Passagassawkeag is rewritten as Belfast."
+  }
+ },
+ {
+  "id": "tiles-1.2.4",
+  "version": "1.2.4",
+  "date": "2026-11-22",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.3",
+  "to": "v1.2.4",
+  "title": {
+   "zh": "润色 26 个主要地点",
+   "en": "Editorial pass on 26 major locations"
+  },
+  "summary": {
+   "zh": "润色 26 个主要城市和地点：统一历史译名，中文改用公制单位，理顺年代叙述。",
+   "en": "Editorial pass over 26 major cities and locations: consistent historical names, metric units in Chinese, clearer chronology."
+  }
+ },
+ {
+  "id": "tiles-1.2.3",
+  "version": "1.2.3",
+  "date": "2026-11-14",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.2",
+  "to": "v1.2.3",
+  "title": {
+   "zh": "撤回其他语言的英文副本",
+   "en": "English copies removed"
+  },
+  "summary": {
+   "zh": "撤回 1.2.2 给其他游戏语言加的英文副本，模组恢复原来的大小。英文和中文内容不变。",
+   "en": "Removed the English copies for other game languages added in 1.2.2; the download is back to its earlier size. English and Chinese are unchanged."
+  }
+ },
+ {
+  "id": "tiles-1.2.2",
+  "version": "1.2.2",
+  "date": "2026-11-14",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.1",
+  "to": "v1.2.2",
+  "title": {
+   "zh": "其他语言显示英文",
+   "en": "English for other languages"
+  },
+  "summary": {
+   "zh": "法语、德语、西班牙语等其他游戏语言下显示英文介绍。英文和中文内容不变。",
+   "en": "Other game languages (French, German, Spanish and more) show the English descriptions. English and Chinese are unchanged."
+  }
+ },
+ {
+  "id": "tiles-1.2.1",
+  "version": "1.2.1",
+  "date": "2026-11-14",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.2.0",
+  "to": "v1.2.1",
+  "title": {
+   "zh": "城镇介绍读起来更顺",
+   "en": "City and town descriptions reworked"
+  },
+  "summary": {
+   "zh": "重写 297 个读起来像年表的城市和城镇介绍；重写尼亚尼，把传说和史实分开；顺带订正安塔利亚建城年代等几处错误。",
+   "en": "Reworked 297 city and town descriptions that read like chronicles; rewrote Niani to separate legend from record; fixed a few errors such as the founding date of Antalya."
+  }
+ },
+ {
+  "id": "tiles-1.2.0",
+  "version": "1.2.0",
+  "date": "2026-11-13",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.1.3",
+  "to": "v1.2.0",
+  "title": {
+   "zh": "官方地块续写",
+   "en": "Vanilla tiles continued"
+  },
+  "summary": {
+   "zh": "官方写过介绍的 257 个地块保留官方原文，并在后面接着补写一到两段游戏年代（1337—1837）的历史，如巴黎、君士坦丁堡、京都、廷巴克图。下面只列补写的部分。",
+   "en": "The 257 tiles with a vanilla description keep it word for word and continue it with one or two paragraphs on the game's era, 1337–1837: Paris, Constantinople, Kyōto, Timbuktu and the rest. Only the new paragraphs are shown below."
+  }
+ },
+ {
+  "id": "tiles-1.1.3",
+  "version": "1.1.3",
+  "date": "2026-11-13",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.1.2",
+  "to": "v1.1.3",
+  "title": {
+   "zh": "玩家反馈修订",
+   "en": "Fixes from player feedback"
+  },
+  "summary": {
+   "zh": "根据 Tricolore Royal 的反馈修订：奇努克补写阿斯托里亚堡；塞勒姆、威尔明顿、多佛的后世城市标注改正；中文删去南部非洲词条开头的多余符号，约 200 条中文里未译的英文名改成中文。",
+   "en": "Revised from feedback by Tricolore Royal: Fort Astoria added to Chinook; Salem, Wilmington and Dover placed correctly; stray symbols removed from southern African Chinese texts, and untranslated English names in about 200 Chinese texts now use Chinese names."
+  }
+ },
+ {
+  "id": "tiles-1.1.2",
+  "version": "1.1.2",
+  "date": "2026-11-13",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.1.1",
+  "to": "v1.1.2",
+  "title": {
+   "zh": "漏带数据",
+   "en": "Packaged without the new data"
+  },
+  "summary": {
+   "zh": "这次上传打包时漏带了新数据，游戏内容没有变化。本版列出的修订在 1.1.3 生效。",
+   "en": "This upload was packaged without the new description data, so nothing changed in game. The fixes take effect in 1.1.3."
+  }
+ },
+ {
+  "id": "tiles-1.1.1",
+  "version": "1.1.1",
+  "date": "2026-11-12",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.1.0",
+  "to": "v1.1.1",
+  "title": {
+   "zh": "后世城市标注修正",
+   "en": "Later-city fixes"
+  },
+  "summary": {
+   "zh": "西雅图、奥林匹亚的后世城市移到正确地块；地块本身就是城市的 31 处改写为“也位于此地”；重写奇基穆拉。",
+   "en": "Seattle and Olympia moved to the right tiles; 31 tiles that are themselves a city now say the later city also lies here; Chiquimula rewritten."
+  }
+ },
+ {
+  "id": "tiles-1.1.0",
+  "version": "1.1.0",
+  "date": "2026-11-11",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.0.9",
+  "to": "v1.1.0",
+  "title": {
+   "zh": "后世城市",
+   "en": "Later cities"
+  },
+  "summary": {
+   "zh": "为美洲、大洋洲、撒哈拉以南非洲、东南亚和西伯利亚 788 个以部族或土著语言命名的地块，在介绍末尾补一句后世城市，例如“后来的丹佛即位于此地。”根据玩家建议添加。",
+   "en": "788 tiles in the Americas, Oceania, Sub-Saharan Africa, Southeast Asia and Siberia whose tribal or indigenous names hide a well-known later city now end with a line such as \"The later city of Denver lies here.\" Suggested by a player."
+  }
+ },
+ {
+  "id": "tiles-1.0.9",
+  "version": "1.0.9",
+  "date": "2026-11-04",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.0.8",
+  "to": "v1.0.9",
+  "title": {
+   "zh": "抽查修订 50 个热门地点",
+   "en": "50 high-profile locations revised"
+  },
+  "summary": {
+   "zh": "依据史料重写襄阳、阳曲、番禺、阿格拉、尼亚尼、马六甲；订正昆明、西安、麦地那、维尔纽斯、牛津、柏林、江都、马赛等约 40 条介绍中的史实错误与中文译名。",
+   "en": "Rewrote Xiangyang, Yangqu, Panyu, Agra, Niani and Malacca from sources; corrected facts and Chinese names in about 40 more, including Kunming, Xi'an, Medina, Vilnius, Oxford, Berlin, Jiangdu and Marseille."
+  }
+ },
+ {
+  "id": "tiles-1.0.8",
+  "version": "1.0.8",
+  "date": "2026-11-03",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.0.7",
+  "to": "v1.0.8",
+  "title": {
+   "zh": "核对后重写 10 条",
+   "en": "Ten descriptions rechecked"
+  },
+  "summary": {
+   "zh": "核对历史资料与游戏地图，重写 10 条介绍：修正布詹加、阿比托、拉康、南狼和弗雷泽堡的叙事主体，区分阿比多斯与后来兴起的恰纳卡莱。",
+   "en": "Ten descriptions rewritten after checking sources and the game map: Budjanga, Abitau, Lhakang, Nanlang and Fraserburgh now describe the right place, and Abidos is told apart from later Çanakkale."
+  }
+ },
+ {
+  "id": "tiles-1.0.7",
+  "version": "1.0.7",
+  "date": "2026-11-03",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.0.6",
+  "to": "v1.0.7",
+  "title": {
+   "zh": "修正 19 个写错地方的描述",
+   "en": "19 descriptions moved to the right place"
+  },
+  "summary": {
+   "zh": "修正 19 个地块的中英文描述，使其对应地图上的实际地区；波尼重写为南苏拉威西的布吉斯王国。",
+   "en": "19 descriptions now match their place on the map; Bone is rewritten for the Bugis kingdom of South Sulawesi."
+  }
+ },
+ {
+  "id": "tiles-1.0.6",
+  "version": "1.0.6",
+  "date": "2026-11-02",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.0.5",
+  "to": "v1.0.6",
+  "title": {
+   "zh": "修正 10 个认错的地块",
+   "en": "Ten mistaken identities fixed"
+  },
+  "summary": {
+   "zh": "10 个地块的介绍写成了另一个同名或名字相近的地方，现已改正：宝丰、来安、布伦、惠东平山、伯德金、梅津、因古尔、班达、阿尔滕托别、阿拉班。",
+   "en": "Ten tiles described a different place with the same or a similar name: Baofeng, Lai'an, Büren, Pingshan, the Burdekin, the Mezen, the Ingul, Banda, Altyntobe and Araban."
+  }
+ },
+ {
+  "id": "tiles-1.0.5",
+  "version": "1.0.5",
+  "date": "2026-11-02",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "f18ecf1",
+  "to": "v1.0.5",
+  "title": {
+   "zh": "武昌改为旧武昌县",
+   "en": "Wuchang is the old Wuchang county"
+  },
+  "summary": {
+   "zh": "武昌改为介绍旧武昌县（今鄂州）；江夏改为介绍武昌城和黄鹤楼。玩家指出。",
+   "en": "Wuchang now describes the old Wuchang county, modern Ezhou; Jiangxia covers Wuchang city and the Yellow Crane Tower. Reported by a player."
+  }
+ },
+ {
+  "id": "tiles-1.0.4",
+  "version": "1.0.4",
+  "date": "2026-11-01",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "69e4f29",
+  "to": "f18ecf1",
+  "title": {
+   "zh": "重写无锡",
+   "en": "Wuxi rewritten"
+  },
+  "summary": {
+   "zh": "重写无锡，不再把“锡矿采尽得名”当作事实。玩家指出。",
+   "en": "Wuxi no longer presents the exhausted tin mines as the origin of its name. Reported by a player."
+  }
+ },
+ {
+  "id": "tiles-1.0.3",
+  "version": "1.0.3",
+  "date": "2026-11-01",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "d92c451",
+  "to": "69e4f29",
+  "title": {
+   "zh": "瓦勒尔方根蓝",
+   "en": "Wallerfanger blue"
+  },
+  "summary": {
+   "zh": "瓦勒尔方根的颜料名改为“瓦勒尔方根蓝”（Wallerfanger blue）。玩家指出。",
+   "en": "The pigment of Wallerfangen is now called Wallerfanger blue. Reported by a player."
+  }
+ },
+ {
+  "id": "tiles-1.0.2",
+  "version": "1.0.2",
+  "date": "2026-10-31",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "39ad338",
+  "to": "d92c451",
+  "title": {
+   "zh": "文字修复",
+   "en": "Text repairs"
+  },
+  "summary": {
+   "zh": "修复旧清理脚本造成的文字损坏：英文段落被合并、多余空格、“early later”等，并删去谈论资料本身的句子。",
+   "en": "Repaired text damaged by an old cleanup script (merged paragraphs, stray spaces, \"early later\") and removed sentences that talked about the research material."
+  }
+ },
+ {
+  "id": "tiles-1.0.1",
+  "version": "1.0.1",
+  "date": "2026-10-31",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "f7e1a42",
+  "to": "39ad338",
+  "title": {
+   "zh": "补上漏掉的 62 个地块",
+   "en": "62 missing tiles added"
+  },
+  "summary": {
+   "zh": "补上此前漏掉的 62 个地块，包括圣港和利古里亚海的一部分。",
+   "en": "Added 62 tiles the first release had missed, including Porto Santo and part of the Ligurian Sea."
+  }
+ },
+ {
+  "id": "tiles-1.0.0",
+  "version": "1.0.0",
+  "date": "2026-10-31",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": null,
+  "to": "f7e1a42",
+  "title": {
+   "zh": "首次发布",
+   "en": "First release"
+  },
+  "summary": {
+   "zh": "为游戏地图上 28,254 个没有原版介绍的地块提供英文和简体中文介绍。",
+   "en": "English and Simplified Chinese descriptions for the 28,254 tiles without a vanilla description."
+  }
+ },
+ {
+  "id": "characters-1.0.11",
+  "version": "1.0.11",
+  "date": "2026-11-22",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.10",
+  "to": "v1.0.11",
+  "title": {
+   "zh": "润色 35 位知名人物",
+   "en": "Editorial pass on 35 notable characters"
+  },
+  "summary": {
+   "zh": "润色 35 位知名历史人物的中英文生平：统一跨模组译名，精简措辞，订正史实和中英对应细节。",
+   "en": "Editorial pass over 35 notable biographies in English and Chinese: consistent names across the mods, tighter phrasing, historical and EN–ZH fixes."
+  }
+ },
+ {
+  "id": "characters-1.0.10",
+  "version": "1.0.10",
+  "date": "2026-11-14",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.9",
+  "to": "v1.0.10",
+  "title": {
+   "zh": "撤回其他语言的英文副本",
+   "en": "English copies removed"
+  },
+  "summary": {
+   "zh": "撤回 1.0.9 给其他游戏语言加的英文副本，模组恢复原来的大小。",
+   "en": "Removed the English copies for other game languages added in 1.0.9; the download is back to its earlier size."
+  }
+ },
+ {
+  "id": "characters-1.0.9",
+  "version": "1.0.9",
+  "date": "2026-11-14",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.8",
+  "to": "v1.0.9",
+  "title": {
+   "zh": "其他语言显示英文",
+   "en": "English for other languages"
+  },
+  "summary": {
+   "zh": "法语、德语、西班牙语等其他游戏语言下显示英文生平。根据玩家反馈修改。",
+   "en": "Other game languages show the English biographies. Based on player feedback."
+  }
+ },
+ {
+  "id": "characters-1.0.8",
+  "version": "1.0.8",
+  "date": "2026-11-13",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.7",
+  "to": "v1.0.8",
+  "title": {
+   "zh": "玩家反馈修订",
+   "en": "Fixes from player feedback"
+  },
+  "summary": {
+   "zh": "根据 Tricolore Royal 的反馈修订：纪尧姆三世·罗歇是格里高利十一世的弟弟；约翰五世的共治表述改写；他的姐姐玛丽亚-伊琳娜的生平改正。",
+   "en": "Revised from feedback by Tricolore Royal: Guillaume III Roger is Gregory XI's younger brother; John V's co-rule rewritten; his sister Maria-Irene's life corrected."
+  }
+ },
+ {
+  "id": "characters-1.0.7",
+  "version": "1.0.7",
+  "date": "2026-11-12",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.6",
+  "to": "v1.0.7",
+  "title": {
+   "zh": "生平里的游戏内链接",
+   "en": "Links inside biographies"
+  },
+  "summary": {
+   "zh": "生平里加入游戏内链接：鼠标停在提到的人物、地点、国家、家族、文化或宗教上就能打开它的浮窗。正文文字没有变化。",
+   "en": "Biographies link to the people, places, countries, dynasties, cultures and religions they mention. The text itself is unchanged."
+  }
+ },
+ {
+  "id": "characters-1.0.6",
+  "version": "1.0.6",
+  "date": "2026-11-12",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "356b9a7",
+  "to": "v1.0.6",
+  "title": {
+   "zh": "人物译名再统一",
+   "en": "Names made consistent again"
+  },
+  "summary": {
+   "zh": "主要是中文：再次统一人物译名，同一家族的人名写法一致，人名中的地名按游戏地名统一；更正吕西尼昂的玛格丽特的婚年。",
+   "en": "Mostly Chinese: names made consistent again, one spelling per family, place names inside names matching the game; Margaret of Lusignan's marriage year corrected."
+  }
+ },
+ {
+  "id": "characters-1.0.5",
+  "version": "1.0.5",
+  "date": "2026-11-11",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "04175be",
+  "to": "356b9a7",
+  "title": {
+   "zh": "统一中文人物译名",
+   "en": "Consistent Chinese names"
+  },
+  "summary": {
+   "zh": "仅中文：同一个人在不同生平里写法一致（涉及一千多篇），混入的繁体字改为简体。",
+   "en": "Chinese only: each person is named the same way across all biographies (over a thousand entries), and stray traditional characters became simplified."
+  }
+ },
+ {
+  "id": "characters-1.0.4",
+  "version": "1.0.4",
+  "date": "2026-11-10",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "7c2f7d0",
+  "to": "04175be",
+  "title": {
+   "zh": "分段并精简",
+   "en": "Split into paragraphs"
+  },
+  "summary": {
+   "zh": "生平分成两到三段，篇幅精简约 15%，顺带修正一批小错误。",
+   "en": "Biographies split into two or three paragraphs and tightened by about 15 percent, with a number of small errors corrected."
+  }
+ },
+ {
+  "id": "characters-1.0.3",
+  "version": "1.0.3",
+  "date": "2026-11-05",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "dcdf401",
+  "to": "7c2f7d0",
+  "title": {
+   "zh": "长生平可滚动",
+   "en": "Long biographies scroll"
+  },
+  "summary": {
+   "zh": "过长的生平改为在人物浮窗内滚动显示。",
+   "en": "Long biographies scroll inside the character tooltip."
+  }
+ },
+ {
+  "id": "characters-1.0.2",
+  "version": "1.0.2",
+  "date": "2026-11-05",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "137225b",
+  "to": "dcdf401",
+  "title": {
+   "zh": "重新考证 208 位统治者",
+   "en": "208 rulers researched again"
+  },
+  "summary": {
+   "zh": "重新考证 208 位统治者，105 条缺失或只有一句话的生平写成完整介绍；王阳明等事件人物开始显示生平。",
+   "en": "208 rulers researched again, turning 105 short or missing entries into full biographies; event characters such as Wang Yangming now show one."
+  }
+ },
+ {
+  "id": "characters-1.0.1",
+  "version": "1.0.1",
+  "date": "2026-11-04",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "d2e59b3",
+  "to": "137225b",
+  "title": {
+   "zh": "重写 663 位君主与继承人",
+   "en": "663 rulers and heirs rewritten"
+  },
+  "summary": {
+   "zh": "重写 1337 年开局在世的 663 位君主、继承人和摄政的生平。",
+   "en": "Rewrote the biographies of 663 rulers, heirs and regents alive at the 1337 start."
+  }
+ },
+ {
+  "id": "characters-1.0.0",
+  "version": "1.0.0",
+  "date": "2026-11-04",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": null,
+  "to": "d2e59b3",
+  "title": {
+   "zh": "首次发布",
+   "en": "First release"
+  },
+  "summary": {
+   "zh": "为 7,747 位历史人物提供中英文生平。",
+   "en": "English and Chinese biographies for 7,747 historical characters."
+  }
+ },
+ {
+  "id": "expanded-1.2.3",
+  "version": "1.2.3",
+  "date": "2026-11-22",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.2.2",
+  "to": "1.2.3",
+  "title": {
+   "zh": "润色 66 条高频词条",
+   "en": "Editorial pass on 66 high-frequency entries"
+  },
+  "summary": {
+   "zh": "润色 66 个高频出现的国家、文化、王朝、圣地和宗教的中英文介绍：统一跨模组历史译名，理顺行文，对齐中英细节。",
+   "en": "Editorial pass over 66 high-frequency countries, cultures, dynasties, holy sites and religions in English and Chinese: consistent historical names across the mods, smoother prose, EN–ZH details aligned."
+  }
+ },
+ {
+  "id": "expanded-1.2.2",
+  "version": "1.2.2",
+  "date": "2026-11-15",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.2.1",
+  "to": "1.2.2",
+  "title": {
+   "zh": "其余国家重写",
+   "en": "Remaining countries rewritten"
+  },
+  "summary": {
+   "zh": "按大国的写法重写了其余国家的介绍，写出每个地方的特点。",
+   "en": "Rewrote the descriptions of the remaining countries in the same style as the major ones, bringing out what each place was known for."
+  }
+ },
+ {
+  "id": "expanded-1.2.1",
+  "version": "1.2.1",
+  "date": "2026-11-15",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.2.0",
+  "to": "1.2.1",
+  "title": {
+   "zh": "约 200 个大国重写",
+   "en": "About 200 major countries rewritten"
+  },
+  "summary": {
+   "zh": "重写约 200 个大国的介绍，写出各国的性格，以及兴衰背后的人物、战役和场面。",
+   "en": "Rewrote the descriptions of about 200 major countries to bring out what made each one distinctive, with the people, battles and scenes behind their rise and fall."
+  }
+ },
+ {
+  "id": "expanded-1.2.0",
+  "version": "1.2.0",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.1.4",
+  "to": "1.2.0",
+  "title": {
+   "zh": "国家介绍重写",
+   "en": "Country descriptions rewritten"
+  },
+  "summary": {
+   "zh": "重写了大部分国家的介绍：篇幅缩短约四成，更多写 1337—1837 年间的历史。",
+   "en": "Rewrote most country descriptions: about 40% shorter, with more on what happened between 1337 and 1837."
+  }
+ },
+ {
+  "id": "expanded-1.1.4",
+  "version": "1.1.4",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.1.3",
+  "to": "1.1.4",
+  "title": {
+   "zh": "撤回其他语言的英文副本",
+   "en": "English copies removed"
+  },
+  "summary": {
+   "zh": "撤回 1.1.3 给其他游戏语言加的英文副本，模组恢复原来的大小。",
+   "en": "Removed the English copies for other game languages added in 1.1.3; the download is back to its earlier size."
+  }
+ },
+ {
+  "id": "expanded-1.1.3",
+  "version": "1.1.3",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.1.2",
+  "to": "1.1.3",
+  "title": {
+   "zh": "其他语言显示英文",
+   "en": "English for other languages"
+  },
+  "summary": {
+   "zh": "法语、德语、西班牙语等其他游戏语言下显示英文介绍。",
+   "en": "Other game languages (French, German, Spanish and more) show the English descriptions."
+  }
+ },
+ {
+  "id": "expanded-1.1.2",
+  "version": "1.1.2",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.1.1",
+  "to": "1.1.2",
+  "title": {
+   "zh": "兼容 Glorp UI",
+   "en": "Glorp UI compatible"
+  },
+  "summary": {
+   "zh": "兼容 Glorp UI：国家浮窗保留 Glorp 的兵力明细，同时显示介绍。请在播放集里把本模组排在 Glorp UI 下面。",
+   "en": "Compatible with Glorp UI: the country tooltip keeps Glorp's army breakdown and also shows the description. Place this mod below Glorp UI in your playset."
+  }
+ },
+ {
+  "id": "expanded-1.1.1",
+  "version": "1.1.1",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.1.0",
+  "to": "1.1.1",
+  "title": {
+   "zh": "覆盖率 100%",
+   "en": "Coverage reaches 100%"
+  },
+  "summary": {
+   "zh": "补上最后 18 条，共 7,075 条，包括海盗、雇佣兵、旧德意志王国和三颂伽差宗教学派。",
+   "en": "The last 18 entries, 7,075 in all, including Pirates, Mercenaries, the old German kingdom and the Tristutik Gaccha religious school."
+  }
+ },
+ {
+  "id": "expanded-1.1.0",
+  "version": "1.1.0",
+  "date": "2026-11-14",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": "1.0.0",
+  "to": "1.1.0",
+  "title": {
+   "zh": "新增 953 条",
+   "en": "953 new descriptions"
+  },
+  "summary": {
+   "zh": "新增 953 条描述（共 7,057 条）：865 个游戏中途才出现的国家，以及宗教组、宗教学派、骑士团（接在原版描述后面）；修复浮窗滚动和被挤出屏幕的问题。",
+   "en": "953 new descriptions (7,057 in total): 865 countries that appear later in the game, plus religion groups, religious schools and chivalric orders extending the vanilla text; tooltip scrolling fixes."
+  }
+ },
+ {
+  "id": "expanded-1.0.0",
+  "version": "1.0.0",
+  "date": "2026-11-13",
+  "mod": "3838927963",
+  "repo": "steam-3838927963",
+  "from": null,
+  "to": "1.0.0",
+  "title": {
+   "zh": "首次发布",
+   "en": "First release"
+  },
+  "summary": {
+   "zh": "为十类对象新增或补充 6,104 条中英文介绍。",
+   "en": "6,104 descriptions in English and Simplified Chinese across ten categories."
+  }
+ }
+]

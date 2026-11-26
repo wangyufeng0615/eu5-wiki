@@ -1,0 +1,106 @@
+"""社区贡献：三个模组工坊页「致谢」一节里的玩家反馈，对应到受影响的条目。
+
+文字照抄 2026-11-14 各模组工坊介绍（description.zh-CN.txt / description.en.txt）的致谢段；
+条目对应关系按研究工程的提交记录和 tasks/later_cities.tsv 核对。新增致谢时在 CREDITS 里加一条再重跑。
+输出 web/public/data/community.json。
+"""
+import csv
+import json
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODS = os.path.dirname(ROOT)
+LATER = f"{MODS}/eu5-locations/research/tasks/later_cities.tsv"
+ANCIENT = f"{MODS}/eu5-locations/research/tasks/ancient_cities.tsv"
+
+WORKSHOP = {"zh": "创意工坊", "en": "Workshop"}
+REDDIT = {"zh": "Reddit", "en": "Reddit"}
+BILIBILI = {"zh": "B 站", "en": "Bilibili"}
+
+
+def ancient_city_tiles():
+    with open(ANCIENT, encoding="utf-8") as fh:
+        return sorted({r["地块id"] for r in csv.DictReader(fh, delimiter="\t") if r["结果"].startswith("已写入")})
+
+
+ANCIENT_ITEM = {"mod": "location", "version": "1.3.1",
+                "zh": "建议写出地块上曾有的古城，方便改名和扮演古代文明",
+                "en": "suggested naming the ancient cities that stood on each tile, for renaming and roleplay",
+                "entries": "ancient_cities"}
+
+
+def later_city_tiles():
+    with open(LATER, encoding="utf-8") as fh:
+        return [r["地块id"] for r in csv.DictReader(fh, delimiter="\t") if r["状态"] == "已写入"]
+
+
+CREDITS = [
+    {"name": "江澤にこ", "url": "https://steamcommunity.com/profiles/76561198086804904", "platform": WORKSHOP, "items": [
+        {"mod": "location", "version": "1.0.1",
+         "zh": "发现利古里亚海和圣港没有介绍，由此查出漏掉的 62 个地块",
+         "en": "noticed the Ligurian Sea and Porto Santo had no description, which uncovered 62 missing locations",
+         "entries": [["location", "ligurian_sea_location_1"], ["location", "porto_santo"]]},
+    ]},
+    {"name": "al-aSak", "url": "https://www.reddit.com/user/al-aSak/", "platform": REDDIT, "items": [
+        {"mod": "location", "version": "1.0.3",
+         "zh": "指出瓦勒方根的颜料应叫 Wallerfanger blue",
+         "en": "the pigment from Wallerfangen is called Wallerfanger blue",
+         "entries": [["location", "wallerfangen"]]},
+    ]},
+    {"name": "提剑远游", "url": "https://space.bilibili.com/1340226306", "platform": BILIBILI, "items": [
+        {"mod": "location", "version": "1.0.4",
+         "zh": "指出无锡“锡矿采尽而得名”是附会之说",
+         "en": "the tin-mine origin of Wuxi's name is a later invention",
+         "entries": [["location", "wuxi"]]},
+    ]},
+    {"name": "渺仟", "url": "https://steamcommunity.com/profiles/76561199184839333", "platform": WORKSHOP, "items": [
+        {"mod": "location", "version": "1.0.5",
+         "zh": "指出游戏里的武昌是今天的鄂州",
+         "en": "the in-game Wuchang is today's Ezhou",
+         "entries": [["location", "wuchang"]]},
+    ]},
+    {"name": "Tricolore Royal", "url": "https://steamcommunity.com/profiles/76561198344948094", "platform": WORKSHOP, "items": [
+        {"mod": "location", "version": "1.1.0",
+         "zh": "建议注明部族地名的后世城市",
+         "en": "suggested naming later cities on tribal-named tiles",
+         "entries": "later_cities"},
+        {"mod": "location", "version": "1.1.3",
+         "zh": "指出阿斯托里亚、塞勒姆、威尔明顿等错漏",
+         "en": "found the Astoria, Salem and Wilmington errors",
+         "entries": [["location", "chinook"], ["location", "atfalati"], ["location", "minguannan"], ["location", "tappahanna"]]},
+        {"mod": "location", "version": "1.2.1",
+         "zh": "指出尼亚尼专名太多、传说与历史混写",
+         "en": "pointed out that Niani had too many names and mixed legend with history",
+         "entries": [["location", "niani"]]},
+        {"mod": "character", "version": "1.0.8",
+         "zh": "指出纪尧姆三世的长幼、约翰五世的共治表述和其姐姐玛丽亚的生平有误",
+         "en": "found errors in the biographies of Guillaume III Roger, John V and his sister Maria",
+         "entries": [["character", "fra_guilhem_iii_roger"], ["character", "byz_john_v_palaiologos"], ["character", "bul_irene_palaiologos"]]},
+        ANCIENT_ITEM,
+    ]},
+    {"name": "Apocalypto", "url": "https://steamcommunity.com/id/mcp1992", "platform": WORKSHOP, "items": [ANCIENT_ITEM]},
+]
+
+
+def main():
+    tiles = later_city_tiles()
+    ancient = ancient_city_tiles()
+    out = []
+    for c in CREDITS:
+        items = []
+        for it in c["items"]:
+            it = dict(it)
+            if it["entries"] == "later_cities":
+                it["entries"] = [["location", t] for t in tiles]
+            elif it["entries"] == "ancient_cities":
+                it["entries"] = [["location", t] for t in ancient]
+            items.append(it)
+        out.append({**c, "items": items})
+    path = f"{ROOT}/web/public/data/community.json"
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(out, fh, ensure_ascii=False, separators=(",", ":"))
+    print(path, sum(len(i["entries"]) for c in out for i in c["items"]), "entries")
+
+
+if __name__ == "__main__":
+    main()
