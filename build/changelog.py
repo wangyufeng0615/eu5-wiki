@@ -174,7 +174,7 @@ def main():
     entries = json.load(open(f"{ROOT}/changelog/entries.json", encoding="utf-8"))
     for repo in {e["repo"] for e in entries} | {"eu5-descriptions-expanded"}:
         if not repo.startswith("steam-") and os.path.isdir(f"{RELEASE}/{repo}"):
-            git(repo, "fetch", "-q", "--tags", "origin")
+            git(repo, "fetch", "-q", "--force", "--tags", "origin")  # --force：发布库改写过历史时标签会被强制更新
     NAMES = names()
     official = officials()
     os.makedirs(OUT, exist_ok=True)
