@@ -316,8 +316,11 @@ def main():
                  + "\n".join(f"<url><loc>{SITE}/{lang}/{p}</loc>{alternates(p)}</url>" for p in hub_paths for lang in ("zh", "en"))
                  + "\n</urlset>\n")
 
+    # 免费版 Worker 每天 10 万次调用：训练类爬虫全站抓取（约 17.6 万个网址）会耗尽额度，
+    # 只放行搜索类爬虫；条目的 .md 副本不进索引，也不让爬虫抓（用户触发的 AI 助手仍可按 llms.txt 取用）
     with open(f"{PUB}/robots.txt", "w") as fh:
-        fh.write("User-agent: *\nAllow: /\nDisallow: /zh/map/\nDisallow: /en/map/\n\n"
+        fh.write("User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: SemrushBot\nDisallow: /\n\n"
+                 "User-agent: *\nAllow: /\nDisallow: /zh/map/\nDisallow: /en/map/\nDisallow: /*.md$\n\n"
                  f"Sitemap: {SITE}/sitemap.xml\n")
 
     k = idx["kinds"]
