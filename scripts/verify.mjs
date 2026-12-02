@@ -121,6 +121,34 @@ const checks = [
     assert.equal(j.games.length, 4)
     assert.equal(j.rows.length, 66907)
   },
+  // 10. 主域名 lore.wangyufeng.org SEO 元数据、站点地图与密钥文件检查
+  async () => {
+    const ck3 = await get('/en/ck3/')
+    assert.equal(ck3.status, 200)
+    assert.ok(ck3.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/en/ck3/" />'), 'ck3 canonical')
+    assert.ok(ck3.text.includes('hreflang="x-default" href="https://lore.wangyufeng.org/en/ck3/"'), 'ck3 hreflang x-default')
+    assert.ok(ck3.text.includes('property="og:image" content="https://lore.wangyufeng.org/og.jpg"'), 'ck3 og:image')
+    assert.ok(!ck3.text.includes('eu5.wangyufeng.org'), 'ck3 must not leak old domain')
+
+    const home = await get('/zh/')
+    assert.ok(home.text.includes('"url":"https://lore.wangyufeng.org/zh/"'), 'home JSON-LD url')
+    assert.ok(!home.text.includes('eu5.wangyufeng.org'), 'home must not leak old domain')
+
+    const art = await get('/en/ck3/county/c_roma')
+    assert.ok(art.text.includes('https://lore.wangyufeng.org/en/ck3/county/c_roma'), 'article canonical/JSON-LD')
+    assert.ok(!art.text.includes('eu5.wangyufeng.org'), 'article must not leak old domain')
+
+    const md = await get('/en/v3/state/STATE_SVEALAND.md')
+    assert.equal(md.headers.get('link'), '<https://lore.wangyufeng.org/en/v3/state/STATE_SVEALAND>; rel="canonical"')
+    assert.ok(!md.text.includes('eu5.wangyufeng.org'), 'md must not leak old domain')
+
+    for (const staticPath of ['/robots.txt', '/sitemap.xml', '/llms.txt']) {
+      const r = await get(staticPath)
+      assert.equal(r.status, 200, staticPath)
+      assert.ok(r.text.includes('https://lore.wangyufeng.org/'), `${staticPath} uses new domain`)
+      assert.ok(!r.text.includes('eu5.wangyufeng.org'), `${staticPath} must not reference old domain`)
+    }
+  },
 ]
 
 let ok = 0

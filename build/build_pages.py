@@ -13,7 +13,7 @@ from i18n import GAME_LANGS, GAMES, LANG_CODES, MODS
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUB = os.path.join(ROOT, "web", "public")
 DATA = os.path.join(PUB, "data")
-SITE = "https://eu5.wangyufeng.org"
+SITE = "https://lore.wangyufeng.org"
 SITEMAP_CHUNK = 15000
 
 

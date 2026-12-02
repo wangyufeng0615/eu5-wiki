@@ -49,9 +49,9 @@ def main():
     ax.axis("off")
     fp = font_manager.FontProperties(fname="/System/Library/Fonts/Supplemental/Songti.ttc", weight="bold")
     ax.add_patch(plt.Rectangle((0, 0), 1, 0.2, transform=ax.transAxes, color="white", alpha=0.92, zorder=5))
-    ax.text(0.04, 0.1, "H2O 的 EU5 mod 工坊", transform=ax.transAxes, fontproperties=fp, fontsize=40,
+    ax.text(0.04, 0.1, "H2O 的 P 社 Mod 百科", transform=ax.transAxes, fontproperties=fp, fontsize=40,
             color="#202122", va="center", zorder=6)
-    ax.text(0.96, 0.1, "eu5.wangyufeng.org", transform=ax.transAxes, fontproperties=fp, fontsize=20,
+    ax.text(0.96, 0.1, "lore.wangyufeng.org", transform=ax.transAxes, fontproperties=fp, fontsize=20,
             color="#54595d", va="center", ha="right", zorder=6)
     fig.savefig(f"{ROOT}/web/public/og.jpg", dpi=100, facecolor=fig.get_facecolor(), pil_kwargs={"quality": 85, "optimize": True})
 

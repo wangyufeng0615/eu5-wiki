@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "eu5-wiki-redirect",
+  "main": "./worker/redirect.js",
+  "compatibility_date": "2026-07-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "eu5.wangyufeng.org", "custom_domain": true }
+  ],
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+}

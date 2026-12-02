@@ -13,7 +13,7 @@
     "run_worker_first": false
   },
   "routes": [
-    { "pattern": "eu5.wangyufeng.org", "custom_domain": true }
+    { "pattern": "lore.wangyufeng.org", "custom_domain": true }
   ],
   "observability": { "enabled": true, "head_sampling_rate": 0.1 }
 }

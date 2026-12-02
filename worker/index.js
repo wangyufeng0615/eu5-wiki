@@ -1,4 +1,4 @@
-// eu5.wangyufeng.org 边缘程序（H2O 的 P 社 Mod 百科：四作、6 款 Mod、11 种官方语言）
+// lore.wangyufeng.org 边缘程序（H2O 的 P 社 Mod 百科：四作、6 款 Mod、11 种官方语言）
 // 性能基础设施：
 //  - 全站内联关键 CSS（0 阻塞样式请求），EU5 首页脚本置于 </body> 前（零提前执行报错）
 //  - 支持 ?frag=1 轻量化 JSON 片段接口，配合前端悬停预取与 LRU 缓存实现站内秒切
@@ -606,6 +606,15 @@ async function handleMapPick(env, origin, url, lang) {
 async function handle(req, env, ctx) {
   const url = new URL(req.url)
   const { origin, pathname: path } = url
+  if (url.hostname === 'eu5.wangyufeng.org') {
+    return new Response(null, {
+      status: 301,
+      headers: headers({
+        Location: `${SITE}${path}${url.search}`,
+        'Cache-Control': 'public, max-age=86400',
+      }),
+    })
+  }
   const isFrag = url.searchParams.get('frag') === '1'
 
   // 1. 预压缩静态数据文件

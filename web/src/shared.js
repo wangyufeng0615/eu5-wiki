@@ -1,6 +1,6 @@
 // 四作 11 语共享元数据、翻译词典、分片寻址与站内超链接渲染（Worker 与浏览器共用）
 
-export const SITE = 'https://eu5.wangyufeng.org'
+export const SITE = 'https://lore.wangyufeng.org'
 
 export const LANGS = [
   { code: 'zh', native: '简体中文', bcp47: 'zh-Hans', locale: 'zh_CN' },
