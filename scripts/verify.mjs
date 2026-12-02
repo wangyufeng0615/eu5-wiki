@@ -110,16 +110,20 @@ const checks = [
     const nf = await get('/zh/ck3/county/does_not_exist_xyz')
     assert.equal(nf.status, 404)
   },
-  // 9. 跨游戏搜索索引（11 语）与数据文件预压
+  // 9. 按游戏分片搜索索引（四作总计 66,907 条）与数据文件预压
   async () => {
     const home = await get('/zh/')
     const dataPrefix = home.text.match(/data-data="([^"]+)"/)?.[1]
     assert.ok(dataPrefix, 'data-data attribute present')
-    const s = await fetch(`${BASE}${dataPrefix}/search/zh.json`)
-    assert.equal(s.status, 200)
-    const j = await s.json()
-    assert.equal(j.games.length, 4)
-    assert.equal(j.rows.length, 66907)
+    let total = 0
+    for (const g of ['eu5', 'eu4', 'ck3', 'v3']) {
+      const s = await fetch(`${BASE}${dataPrefix}/search/${g}/zh.json`)
+      assert.equal(s.status, 200, `search shard ${g}`)
+      const j = await s.json()
+      assert.ok(j.kinds.length > 0 && j.rows.length > 0, `non-empty shard ${g}`)
+      total += j.rows.length
+    }
+    assert.equal(total, 66907)
   },
   // 10. 主域名 lore.wangyufeng.org SEO 元数据、站点地图与密钥文件检查
   async () => {
@@ -128,7 +132,12 @@ const checks = [
     assert.ok(ck3.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/en/ck3/" />'), 'ck3 canonical')
     assert.ok(ck3.text.includes('hreflang="x-default" href="https://lore.wangyufeng.org/en/ck3/"'), 'ck3 hreflang x-default')
     assert.ok(ck3.text.includes('property="og:image" content="https://lore.wangyufeng.org/og.jpg"'), 'ck3 og:image')
+    assert.ok(ck3.text.includes('property="og:image:width" content="1200"'), 'ck3 og:image:width')
+    assert.ok(ck3.text.includes('"@type":"CollectionPage"'), 'ck3 portal CollectionPage JSON-LD')
     assert.ok(!ck3.text.includes('eu5.wangyufeng.org'), 'ck3 must not leak old domain')
+    const gsc = await get('/google15ad93c234bbfd76.html')
+    assert.equal(gsc.status, 200, 'GSC verification file')
+    assert.ok(gsc.text.includes('google-site-verification: google15ad93c234bbfd76.html'))
 
     const home = await get('/zh/')
     assert.ok(home.text.includes('"url":"https://lore.wangyufeng.org/zh/"'), 'home JSON-LD url')

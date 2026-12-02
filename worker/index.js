@@ -18,7 +18,7 @@ const ID_RE = /^[A-Za-z0-9_.-]{1,120}$/
 const CL_ID_RE = /^[a-z0-9.-]{1,80}$/
 const TILE_RE = /^tiles\/(\d)\/(\d{1,2})\/(\d{1,2})\.pbf$/
 const GLYPH_RE = /^\/glyphs\/[A-Za-z0-9% _-]+\/\d+-\d+\.pbf$/
-const SEARCH_RE = /^search\/([a-z]{2})\.json$/
+const SEARCH_RE = /^search\/(?:(eu5|eu4|ck3|v3)\/)?([a-z]{2})\.json$/
 const NAMES_RE = /^names\/(eu5|ck3|v3)\/([a-z]{2})\.json$/
 const TBL_RE = /^tbl\/(eu5|eu4|ck3|v3)\/([a-z_]+)\.json$/
 
@@ -225,8 +225,14 @@ function headTags({ lang, title, desc, path, game = null, ld = null, md = null, 
     `<meta property="og:description" content="${esc(desc)}" />`,
     `<meta property="og:url" content="${canonical}" />`,
     `<meta property="og:image" content="${SITE}/og.jpg" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(t.site)}" />`,
     `<meta property="og:locale" content="${info.locale}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(title)}" />`,
+    `<meta name="twitter:description" content="${esc(desc)}" />`,
+    `<meta name="twitter:image" content="${SITE}/og.jpg" />`,
   ]
   if (game && eff !== lang) og.push('<meta name="robots" content="noindex, follow" />')
   if (md) og.push(`<link rel="alternate" type="text/markdown" href="${SITE}${md}" />`)
@@ -391,11 +397,61 @@ function articleJsonLd(entry, game, kind, id, lang, url, desc) {
       {
         '@type': 'Article', headline: name, description: desc, url, inLanguage: info.bcp47,
         image: `${SITE}/og.jpg`, author: AUTHOR, about: GAME_SCHEMA[game],
-        isPartOf: { '@type': 'WebSite', name: ui(lang).site, url: `${SITE}/${lang}/` },
+        isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, name: ui(lang).site, url: `${SITE}/${lang}/` },
+        keywords: [gameName(game, lang), kindLabel(kind, lang), ...((lang === 'zh' ? meta.c?.zh : meta.c?.en) || [])].filter(Boolean),
         ...(meta.wd ? { sameAs: `https://www.wikidata.org/wiki/${meta.wd}` } : {}),
         ...(meta.s?.length ? { citation: meta.s.map(sourceOf).filter(Boolean).slice(0, 10).map((x) => x.url) } : {}),
       },
       { '@type': 'BreadcrumbList', itemListElement: crumbs },
+    ],
+  }
+}
+
+function portalJsonLd(game, lang, title, desc, total) {
+  const info = LANG_MAP[lang] || LANG_MAP.en
+  const gHome = `${SITE}${gameHomePath(lang, game)}`
+  const modId = GAMES[game].mods[0]
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage', name: title, description: desc, url: gHome, inLanguage: info.bcp47,
+        image: `${SITE}/og.jpg`, author: AUTHOR, about: GAME_SCHEMA[game],
+        isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, name: ui(lang).site, url: `${SITE}/${lang}/` },
+        mainEntity: { '@type': 'ItemList', numberOfItems: total },
+        sameAs: `https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}`,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: ui(lang).site, item: `${SITE}/${lang}/` },
+          { '@type': 'ListItem', position: 2, name: gameName(game, lang), item: gHome },
+        ],
+      },
+    ],
+  }
+}
+
+function listJsonLd(game, kind, lang, title, desc, total, path) {
+  const info = LANG_MAP[lang] || LANG_MAP.en
+  const gHome = `${SITE}${gameHomePath(lang, game)}`
+  const url = `${SITE}${path}`
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage', name: title, description: desc, url, inLanguage: info.bcp47,
+        author: AUTHOR, about: GAME_SCHEMA[game],
+        isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, name: ui(lang).site, url: `${SITE}/${lang}/` },
+        mainEntity: { '@type': 'ItemList', numberOfItems: total },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: gameName(game, lang), item: gHome },
+          { '@type': 'ListItem', position: 2, name: kindLabel(kind, lang), item: url },
+        ],
+      },
     ],
   }
 }
@@ -728,14 +784,19 @@ async function handle(req, env, ctx) {
       const portalData = await fetchJson(env, origin, `portal/${game}.json`)
       if (!portalData) return notFound(env, origin, lang, isFrag)
       const gName = gameName(game, lang)
-      const title = `${gName} - ${t.site}`
+      const pTitle = t.portalTitle ? t.portalTitle(gName) : gName
+      const title = `${pTitle} - ${t.site}`
       const page = portalHtml(game, portalData, lang)
       if (isFrag) return fragJson({ title, game, activeSection: '', html: page })
       const tpl = await shell(env, origin)
-      const desc = t.portalLead(gName, BUILD.games[game].total, GAME_LANGS[game].length)
+      const total = BUILD.games[game].total
+      const desc = t.portalLead(gName, total, GAME_LANGS[game].length)
       return html(fill(tpl, {
         lang, game, path: gameHomePath(lang, game), title,
-        head: headTags({ lang, game, title, desc, path: gameHomePath(lang, game) }), page,
+        head: headTags({
+          lang, game, title, desc, path: gameHomePath(lang, game),
+          ld: portalJsonLd(game, lang, pTitle, desc, total), ogType: 'website',
+        }), page,
       }), 200, { lang })
     })
   }
@@ -771,7 +832,11 @@ async function handle(req, env, ctx) {
         const page = `<article class="article hub" data-list-game="${game}" data-list-kind="${kind}">${header}<div id="table-slot">${await r.text()}</div></article>`
         return html(fill(tpl, {
           lang, game, activeSection: 'list', path, title,
-          head: headTags({ lang, game, title, desc, path }), page,
+          head: headTags({
+            lang, game, title, desc, path,
+            ld: listJsonLd(game, kind, lang, `${kName} - ${gName}`, desc, BUILD.games[game].counts[kind], path),
+            ogType: 'website',
+          }), page,
         }), 200, { lang })
       })
     }

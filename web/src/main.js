@@ -74,29 +74,48 @@ if (langSel) {
   })
 }
 
-// ---------- 4. 预索引跨四作全站搜索（0 卡顿） ----------
+// ---------- 4. 按游戏分片预索引跨四作搜索（当前游戏秒开，其余三作后台流式补齐） ----------
 const qInput = $('#q')
 const qBox = $('#results')
-let searchReq = null
-let searchIdx = null
+const searchReqs = new Map()
+const searchData = new Map()
 let searchGameFilter = 'all'
 
-function loadSearch() {
-  searchReq ??= fetchJson(`search/${LANG}.json`, 'high').then((d) => {
+function loadSearchGame(g, priority = 'high') {
+  if (searchData.has(g)) return Promise.resolve(searchData.get(g))
+  if (searchReqs.has(g)) return searchReqs.get(g)
+  const req = fetchJson(`search/${g}/${LANG}.json`, priority).then((d) => {
     const n = d.rows.length
     const lcPri = new Array(n)
     const lcAlt = new Array(n)
     const lcId = new Array(n)
     for (let i = 0; i < n; i++) {
       const r = d.rows[i]
-      lcPri[i] = (r[3] || '').toLowerCase()
-      lcAlt[i] = (r[4] || '').toLowerCase()
-      lcId[i] = (r[2] || '').toLowerCase()
+      lcId[i] = (r[1] || '').toLowerCase()
+      lcPri[i] = (r[2] || '').toLowerCase()
+      lcAlt[i] = (r[3] || '').toLowerCase()
     }
-    searchIdx = { ...d, lcPri, lcAlt, lcId }
-    return searchIdx
-  }).catch((e) => { searchReq = null; throw e })
-  return searchReq
+    const shard = { game: g, kinds: d.kinds, rows: d.rows, lcPri, lcAlt, lcId }
+    searchData.set(g, shard)
+    return shard
+  }).catch((e) => { searchReqs.delete(g); throw e })
+  searchReqs.set(g, req)
+  return req
+}
+
+function warmSearch() {
+  const cur = document.documentElement.dataset.game || 'eu5'
+  const order = searchGameFilter !== 'all' ? [searchGameFilter] : [cur, ...GAME_LIST.filter((g) => g !== cur)]
+  const [first, ...rest] = order
+  const refresh = () => { if (qInput && !qBox.hidden && qInput.value.trim()) renderSearch() }
+  void loadSearchGame(first, 'high').then(() => {
+    refresh()
+    // 当前游戏索引就绪后再串行后台拉取其余三作，避免 594 KB 的 EU5 索引与当前游戏争抢带宽
+    let chain = Promise.resolve()
+    for (const g of rest) {
+      chain = chain.then(() => loadSearchGame(g, 'low').then(refresh).catch(() => {}))
+    }
+  }).catch(() => {})
 }
 
 function renderSearch() {
@@ -104,44 +123,45 @@ function renderSearch() {
   const q = qInput.value.trim().toLowerCase()
   if (!q) { qBox.hidden = true; return }
   qBox.hidden = false
-  if (!searchIdx) {
+  warmSearch()
+  const targets = searchGameFilter === 'all' ? GAME_LIST : [searchGameFilter]
+  const loaded = targets.map((g) => searchData.get(g)).filter(Boolean)
+  if (!loaded.length) {
     qBox.innerHTML = `<div class="empty"><span class="spin-inline"></span>${esc(T.loading)}…</div>`
-    loadSearch().then(renderSearch).catch(() => { qBox.innerHTML = `<div class="empty">Error</div>` })
     return
   }
-  const { games, kinds, rows, lcPri, lcAlt, lcId } = searchIdx
-  const filterIdx = searchGameFilter === 'all' ? -1 : games.indexOf(searchGameFilter)
   const exact = [], prefix = [], sub = []
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i]
-    if (filterIdx >= 0 && r[0] !== filterIdx) continue
-    const pri = lcPri[i], alt = lcAlt[i], idl = lcId[i]
-    if (pri === q || alt === q || idl === q) exact.push(r)
-    else if (pri.startsWith(q) || alt.startsWith(q)) { if (prefix.length < 50) prefix.push(r) }
-    else if (pri.includes(q) || alt.includes(q) || idl.includes(q)) { if (sub.length < 50) sub.push(r) }
+  for (const sh of loaded) {
+    const { game, kinds, rows, lcPri, lcAlt, lcId } = sh
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]
+      const pri = lcPri[i], alt = lcAlt[i], idl = lcId[i]
+      if (pri === q || alt === q || idl === q) exact.push([game, kinds[r[0]], r[1], r[2], r[3] || ''])
+      else if (pri.startsWith(q) || alt.startsWith(q)) { if (prefix.length < 50) prefix.push([game, kinds[r[0]], r[1], r[2], r[3] || '']) }
+      else if (pri.includes(q) || alt.includes(q) || idl.includes(q)) { if (sub.length < 50) sub.push([game, kinds[r[0]], r[1], r[2], r[3] || '']) }
+    }
   }
   const hits = exact.concat(prefix, sub).slice(0, 40)
   const tabs = ['all', ...GAME_LIST].map((g) => {
     const lbl = g === 'all' ? T.allGames : gameShort(g, LANG)
     return `<button type="button" data-sg="${g}" class="${searchGameFilter === g ? 'on' : ''}">${esc(lbl)}</button>`
   }).join('')
+  const pending = loaded.length < targets.length
   const listHtml = hits.length
-    ? hits.map((r) => {
-      const g = games[r[0]], k = kinds[r[1]], id = r[2], pri = r[3], alt = r[4] || ''
-      return `<a href="${entryPath(LANG, g, k, id)}">`
+    ? hits.map(([g, k, id, pri, alt]) => `<a href="${entryPath(LANG, g, k, id)}">`
         + `<span class="sg sg-${g}">${esc(gameShort(g, LANG))}</span>`
         + `<span class="sn">${esc(pri)}</span>`
         + (alt ? `<span class="alt">${esc(alt)}</span>` : '')
         + `<span class="k">${esc(kindLabel(k, LANG))}</span>`
-        + `</a>`
-    }).join('')
-    : `<div class="empty">${esc(T.noresult)}</div>`
+        + `</a>`).join('')
+      + (pending ? `<div class="empty"><span class="spin-inline"></span>${esc(T.loading)}…</div>` : '')
+    : (pending ? `<div class="empty"><span class="spin-inline"></span>${esc(T.loading)}…</div>` : `<div class="empty">${esc(T.noresult)}</div>`)
   qBox.innerHTML = `<div class="sbar">${tabs}</div>${listHtml}`
 }
 
 if (qInput && qBox) {
   let st
-  qInput.addEventListener('focus', () => { loadSearch(); if (qInput.value.trim()) renderSearch() })
+  qInput.addEventListener('focus', () => { warmSearch(); if (qInput.value.trim()) renderSearch() })
   qInput.addEventListener('input', () => { clearTimeout(st); st = setTimeout(renderSearch, 50) })
   qBox.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-sg]')
@@ -153,7 +173,7 @@ if (qInput && qBox) {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') qBox.hidden = true })
 }
 
-// ---------- 5. 随机条目（支持四作，软导航秒开） ----------
+// ---------- 5. 随机条目（仅拉当前游戏单分片，EU4/CK3/V3 秒开） ----------
 document.addEventListener('click', async (e) => {
   const randBtn = e.target.closest('[data-random]')
   if (!randBtn) return
@@ -161,12 +181,10 @@ document.addEventListener('click', async (e) => {
   progStart()
   const g = randBtn.dataset.random || document.documentElement.dataset.game || 'eu5'
   try {
-    const d = await loadSearch()
-    const gi = d.games.indexOf(g)
-    const pool = d.rows.filter((r) => r[0] === gi)
-    if (!pool.length) return
-    const r = pool[Math.floor(Math.random() * pool.length)]
-    await softNav(entryPath(LANG, d.games[r[0]], d.kinds[r[1]], r[2]))
+    const sh = await loadSearchGame(g, 'high')
+    if (!sh.rows.length) return
+    const r = sh.rows[Math.floor(Math.random() * sh.rows.length)]
+    await softNav(entryPath(LANG, g, sh.kinds[r[0]], r[1]))
   } finally { progDone() }
 })
 
@@ -221,7 +239,8 @@ async function initTable(root = document) {
         { label: fieldLabel('religion', LANG) }, { label: fieldLabel('region', LANG) },
       ]
       rows = raw.rows.map((l) => {
-        const [pri, alt] = pickLocal(nmMap, 'location', l[0], l[1], l[2])
+        const en = l[1] === 0 ? keyName(l[0]) : l[1]
+        const [pri, alt] = pickLocal(nmMap, 'location', l[0], en, l[2])
         const ow = l[3] >= 0 ? pick2(raw.owner[l[3]][0], raw.owner[l[3]][1]) : ''
         const cu = l[4] >= 0 ? pick2(raw.culture[l[4]][0], raw.culture[l[4]][1]) : ''
         const re = l[5] >= 0 ? pick2(raw.religion[l[5]][0], raw.religion[l[5]][1]) : ''
@@ -302,17 +321,32 @@ function unpackMapIndex(raw) {
   for (let i = 0; i < n; i++) {
     lon += lon10[i]; lat += lat10[i]
     const id = ids[i], en = ens[i] === 0 ? keyName(id) : ens[i], zh = zhs[i]
-    const row = new Array(15)
+    const row = new Array(10)
     row[0] = id; row[1] = en; row[2] = zh; row[3] = nCols[3][i]; row[4] = lon / 10; row[5] = lat / 10
-    row[6] = nCols[6][i]; row[7] = nCols[7][i]; row[8] = nCols[8][i]; row[13] = nCols[13][i]
+    row[6] = nCols[6][i]; row[7] = nCols[7][i]; row[8] = nCols[8][i]
     locs[i] = row; locById[id] = i
   }
   raw.locs = locs; raw.locById = locById
   return raw
 }
 
+let eu5MapIdx = null
 let eu5MapIdxReq = null
-const getEu5MapIndex = () => (eu5MapIdxReq ??= fetchJson('idx-map.json').then(unpackMapIndex))
+let eu5Names = null
+const getEu5MapIndex = (priority = 'low') => (eu5MapIdxReq ??= fetchJson('idx-map.json', priority).then((raw) => {
+  eu5MapIdx = unpackMapIndex(raw)
+  sharedMap?.setIndex(eu5MapIdx)
+  return eu5MapIdx
+}).catch((e) => { eu5MapIdxReq = null; throw e }))
+const ensureEu5Names = () => loadLangNames('eu5').then((m) => { eu5Names = m; return m })
+const pickShardCache = new Map()
+const getLocIdByIndex = async (i) => {
+  if (eu5MapIdx) return eu5MapIdx.locs[i]?.[0] || null
+  const shardIdx = Math.floor(i / 256)
+  if (!pickShardCache.has(shardIdx)) pickShardCache.set(shardIdx, fetchJson(`pick/${shardIdx}.json`, 'high').catch(() => []))
+  const arr = await pickShardCache.get(shardIdx)
+  return arr[i % 256] || null
+}
 
 const shardCache = new Map()
 async function fetchEntry(game, kind, id) {
@@ -345,21 +379,29 @@ function parkMap() {
   if (tip) tip.hidden = true
 }
 
+function ensureMapCss() {
+  const href = document.documentElement.dataset.mapcss
+  if (!href || document.querySelector(`link[href="${href}"]`)) return
+  const l = document.createElement('link')
+  l.rel = 'stylesheet'
+  l.href = href
+  document.head.appendChild(l)
+}
+
 async function initEu5Map() {
   const mapSlot = $('#slot-map')
   if (!mapSlot) return
   const preview = mapSlot.previewMap
+  ensureMapCss()
 
-  const [idx, nmMap] = await Promise.all([getEu5MapIndex(), loadLangNames('eu5')])
-  if (!mapSlot.isConnected) return
-
+  // 关键优化：立即挂载 MapLibre 矢量瓦片与国名标注，完全不等待 400KB+ 的 idx-map.json！
   if (!sharedMap) {
     mapInitPromise ??= import('./map.js').then(({ createMap }) => {
       sharedMapBox = document.createElement('div')
       sharedMapBox.id = 'mapbox'
       mapSlot.appendChild(sharedMapBox)
       sharedMap = createMap({ el: sharedMapBox, lang: LANG, data: DATA, view: preview?.view() })
-      sharedMap.setIndex(idx)
+      if (eu5MapIdx) sharedMap.setIndex(eu5MapIdx)
       return sharedMap
     })
     await mapInitPromise
@@ -370,15 +412,18 @@ async function initEu5Map() {
   }
   if (!mapSlot.isConnected) return
   if (preview) await preview.handoff((v) => sharedMap.showView(v))
+  if (!mapSlot.isConnected) return
 
   const isZh = LANG === 'zh'
-  const locLabel = (l) => nmMap?.location?.[l[0]] || (isZh ? l[2] : l[1])
-  const tbl = idx.tables
+  const locLabel = (l) => eu5Names?.location?.[l[0]] || (isZh ? l[2] : l[1])
   const tip = $('#tip')
 
+  sharedMap.onNeedIndex = () => { void getEu5MapIndex('high') }
   sharedMap.onHover = (i, x, y) => {
-    const l = idx.locs[i]
+    if (!eu5MapIdx) { void getEu5MapIndex('low'); return }
+    const l = eu5MapIdx.locs[i]
     if (!l || !tip) return
+    const tbl = eu5MapIdx.tables
     const ow = l[6] >= 0 ? (isZh ? tbl.owner[l[6]][2] : tbl.owner[l[6]][1]) : ''
     tip.innerHTML = `<b>${esc(locLabel(l))}</b>${ow ? ` <span>${esc(ow)}</span>` : ''}`
     tip.hidden = false
@@ -388,26 +433,48 @@ async function initEu5Map() {
   sharedMap.onLeave = () => { if (tip) tip.hidden = true }
 
   async function selectLoc(i) {
-    const l = idx.locs[i]
     const insp = $('#insp')
-    if (!l || !insp) return
+    if (!insp) return
     const seq = ++pickSeq
     sharedMap.select(i)
-    const id = l[0]
+
+    const id = await getLocIdByIndex(i)
+    if (!id || seq !== pickSeq || !insp.isConnected) return
+    const l = eu5MapIdx?.locs[i]
+    const headName = l ? locLabel(l) : keyName(id)
     insp.innerHTML = `<div class="rel"><div class="rk">${esc(kindLabel('location', LANG))}</div>`
-      + `<h2><a href="${entryPath(LANG, 'eu5', 'location', id)}">${esc(locLabel(l))}</a></h2>`
+      + `<h2><a href="${entryPath(LANG, 'eu5', 'location', id)}">${esc(headName)}</a></h2>`
       + `<div class="skel-card"><div class="skel-row"></div><div class="skel-row"></div><div class="skel-row short"></div></div></div>`
     const path = `/${LANG}/map/${encodeURIComponent(id)}`
     if (location.pathname !== path) history.pushState(null, '', path)
 
-    const owTag = l[6] >= 0 ? tbl.owner[l[6]][0] : null
-    const culId = l[7] >= 0 ? tbl.culture[l[7]][0] : null
-    const relId = l[8] >= 0 ? tbl.religion[l[8]][0] : null
-    const reqs = [fetchEntry('eu5', 'location', id)]
-    if (owTag) reqs.push(fetchEntry('eu5', 'country', owTag).catch(() => null))
-    if (culId) reqs.push(fetchEntry('eu5', 'culture', culId).catch(() => null))
-    if (relId) reqs.push(fetchEntry('eu5', 'religion', relId).catch(() => null))
-    const [locE, owE, cuE, reE] = await Promise.all(reqs)
+    let owTag = null, culId = null, relId = null, locE = null, owE = null, cuE = null, reE = null
+    if (l && eu5MapIdx) {
+      const tbl = eu5MapIdx.tables
+      owTag = l[6] >= 0 ? tbl.owner[l[6]][0] : null
+      culId = l[7] >= 0 ? tbl.culture[l[7]][0] : null
+      relId = l[8] >= 0 ? tbl.religion[l[8]][0] : null
+      const reqs = [fetchEntry('eu5', 'location', id)]
+      if (owTag) reqs.push(fetchEntry('eu5', 'country', owTag).catch(() => null))
+      if (culId) reqs.push(fetchEntry('eu5', 'culture', culId).catch(() => null))
+      if (relId) reqs.push(fetchEntry('eu5', 'religion', relId).catch(() => null))
+      ;[locE, owE, cuE, reE] = await Promise.all(reqs)
+    } else {
+      locE = await fetchEntry('eu5', 'location', id)
+      if (seq !== pickSeq || !insp.isConnected) return
+      const findTarget = (pref) => {
+        const row = (locE?.meta?.f || []).find((x) => typeof x[1] === 'string' && x[1].startsWith(pref))
+        return row ? row[1].slice(pref.length) : null
+      }
+      owTag = findTarget('country/')
+      culId = findTarget('culture/')
+      relId = findTarget('religion/')
+      ;[owE, cuE, reE] = await Promise.all([
+        owTag ? fetchEntry('eu5', 'country', owTag).catch(() => null) : null,
+        culId ? fetchEntry('eu5', 'culture', culId).catch(() => null) : null,
+        relId ? fetchEntry('eu5', 'religion', relId).catch(() => null) : null,
+      ])
+    }
     if (seq !== pickSeq || !insp.isConnected) return
 
     const card = (kind, eid, e) => {
@@ -426,24 +493,33 @@ async function initEu5Map() {
   if (layerbar) {
     const LAYERS = ['country', 'location', 'culture', 'religion']
     let activeLayer = sharedMap.layer || 'country'
-    const setLayer = (name) => {
+    const setLayer = async (name) => {
       activeLayer = name
       layerbar.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.layer === name))
-      if (name === 'country') sharedMap.setColors('country', null, { countryLabels: true })
-      else if (name === 'location') sharedMap.setColors('location', idx.locs.map((l) => (l[3] === 0 ? hsl(hash(l[0]) % 360, 42, 74) : '')), { countryLabels: false })
-      else if (name === 'culture') sharedMap.setColors('culture', { prop: 'c', colors: groupColors(tbl.culture.map((x) => x[0]), (c) => idx.culture_group?.[c]) }, { countryLabels: false })
-      else if (name === 'religion') sharedMap.setColors('religion', { prop: 'r', colors: groupColors(tbl.religion.map((x) => x[0]), (r) => idx.religion_group?.[r]) }, { countryLabels: false })
+      if (name === 'country') { sharedMap.setColors('country', null, { countryLabels: true }); return }
+      progStart()
+      try {
+        const idx = await getEu5MapIndex('high')
+        if (activeLayer !== name) return
+        const tbl = idx.tables
+        if (name === 'location') sharedMap.setColors('location', idx.locs.map((l) => (l[3] === 0 ? hsl(hash(l[0]) % 360, 42, 74) : '')), { countryLabels: false })
+        else if (name === 'culture') sharedMap.setColors('culture', { prop: 'c', colors: groupColors(tbl.culture.map((x) => x[0]), (c) => idx.culture_group?.[c]) }, { countryLabels: false })
+        else if (name === 'religion') sharedMap.setColors('religion', { prop: 'r', colors: groupColors(tbl.religion.map((x) => x[0]), (r) => idx.religion_group?.[r]) }, { countryLabels: false })
+      } finally { progDone() }
     }
     layerbar.innerHTML = `<div class="lg">${LAYERS.map((k) => `<button type="button" data-layer="${k}" class="${k === activeLayer ? 'on' : ''}">${esc(kindLabel(k, LANG))}</button>`).join('')}</div>`
     layerbar.onclick = (e) => {
       const b = e.target.closest('button[data-layer]')
-      if (b) setLayer(b.dataset.layer)
+      if (b) void setLayer(b.dataset.layer)
     }
   }
 
-  // 若 URL 带 /map/{kind}/{id} 或 /map/{id}，自动聚焦
+  // 若 URL 带 /map/{kind}/{id} 或 /map/{id}，按需拉取索引后聚焦；否则在浏览器空闲时后台静默预热
   const mMatch = location.pathname.match(/^\/[a-z]{2}\/map\/([^/]+)(?:\/([^/]+))?$/)
   if (mMatch) {
+    const [idx] = await Promise.all([getEu5MapIndex('high'), ensureEu5Names()])
+    if (!mapSlot.isConnected) return
+    const tbl = idx.tables
     const a = decodeURIComponent(mMatch[1]), b = mMatch[2] ? decodeURIComponent(mMatch[2]) : null
     if (!b && idx.locById[a] != null) { sharedMap.focusLoc(idx.locById[a], 5); void selectLoc(idx.locById[a]) }
     else if (b) {
@@ -452,6 +528,10 @@ async function initEu5Map() {
       else if (a === 'culture') { const ci = tbl.culture.findIndex((x) => x[0] === b); if (ci >= 0) sharedMap.highlight('c', [ci]) }
       else if (a === 'religion') { const ri = tbl.religion.findIndex((x) => x[0] === b); if (ri >= 0) sharedMap.highlight('r', [ri]) }
     }
+  } else {
+    const idleWarm = () => { void getEu5MapIndex('low').catch(() => {}); void ensureEu5Names().catch(() => {}) }
+    if ('requestIdleCallback' in window) requestIdleCallback(idleWarm, { timeout: 3000 })
+    else setTimeout(idleWarm, 1500)
   }
 }
 

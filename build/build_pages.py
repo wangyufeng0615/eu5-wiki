@@ -211,11 +211,20 @@ def main():
                     part = idx_c // SITEMAP_CHUNK + 1
                     write_urlset(f"{g}-{lang}-{part}.xml", urls[idx_c:idx_c + SITEMAP_CHUNK])
 
+    def _sm_rank(n):
+        if n == "home.xml":
+            return (0, n)
+        if "-en" in n:
+            return (1, n)
+        if "-zh" in n:
+            return (2, n)
+        return (3, n)
+
     write_text(
         os.path.join(PUB, "sitemap.xml"),
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc></sitemap>" for n in sorted(sm_files))
+        + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc></sitemap>" for n in sorted(sm_files, key=_sm_rank))
         + "\n</sitemapindex>\n",
     )
 
@@ -223,7 +232,8 @@ def main():
     disallow_maps = "\n".join(f"Disallow: /{l}/map/" for l in LANG_CODES)
     write_text(
         os.path.join(PUB, "robots.txt"),
-        "User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: SemrushBot\nDisallow: /\n\n"
+        "User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: Bytespider\nUser-agent: CCBot\n"
+        "User-agent: SemrushBot\nUser-agent: AhrefsBot\nUser-agent: MJ12bot\nUser-agent: DotBot\nDisallow: /\n\n"
         f"User-agent: *\nAllow: /\n{disallow_maps}\nDisallow: /*.md$\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n",
     )
@@ -246,6 +256,14 @@ def main():
 - Category indexes (every entry linked, server-rendered): {SITE}/{{lang}}/list/{{kind}} (EU5) or {SITE}/{{lang}}/{{game}}/list/{{kind}}
 - Plain Markdown copy of any article: append `.md` to the article URL. It is meant for on-demand reading; robots.txt asks bulk crawlers to skip these copies because the HTML pages carry the same text.
 - Changelogs across all 6 mods: {SITE}/{{lang}}/changelog
+
+## Example Pages
+
+- EU5 Interactive Map (EN / ZH): {SITE}/en/ , {SITE}/zh/
+- CK3 Portal (EN / ZH): {SITE}/en/ck3/ , {SITE}/zh/ck3/
+- EU4 Portal (EN / ZH): {SITE}/en/eu4/ , {SITE}/zh/eu4/
+- Victoria 3 Portal (EN / ZH): {SITE}/en/v3/ , {SITE}/zh/v3/
+- Sample Articles: {SITE}/en/location/paris , {SITE}/en/ck3/county/c_roma , {SITE}/en/eu4/province/183 , {SITE}/en/v3/state/STATE_SVEALAND
 
 ## Mods on Steam Workshop
 

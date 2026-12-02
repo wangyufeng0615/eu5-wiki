@@ -146,25 +146,24 @@ function encodeIndex() {
     if (!pairAt.has(key)) { pairAt.set(key, pairs.length); pairs.push([o.en, o.zh]) }
     return pairAt.get(key)
   }
-  // 仅保留前端用到的列和词表（去掉 topography/vegetation/climate/raw_material 与未使用的 9、14 列）
+  // 仅保留前端地图交互实际用到的列和词表（去掉 523 KB 未用 where 表与未用元数据字段）
   const slimTables = {
     category: tables.category,
     owner: tables.owner,
     culture: tables.culture,
     religion: tables.religion,
-    where: tables.where,
   }
   const mapOut = {
-    ...rest,
+    culture_group: rest.culture_group,
+    religion_group: rest.religion_group,
     tables: slimTables,
-    countryColors,
     locs: {
       id: col(locs, 0),
       en: locs.map((l) => (l[1] === keyName(l[0]) ? 0 : l[1])),
       zh: col(locs, 2),
       lon10: delta10(col(locs, 4)),
       lat10: delta10(col(locs, 5)),
-      n: [3, 6, 7, 8, 13].map((k) => [k, col(locs, k)]),
+      n: [3, 6, 7, 8].map((k) => [k, col(locs, k)]),
     },
   }
   const restOut = {

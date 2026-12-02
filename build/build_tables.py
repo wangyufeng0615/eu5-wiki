@@ -27,12 +27,14 @@ def main():
     eu5 = json.load(open(os.path.join(DATA, "index.json"), encoding="utf-8"))
     T = eu5["tables"]
     # location: 仅保留表渲染所需列 + 精简词表（去掉经纬度/植被/气候等）
+    import re as _re
+    key_name = lambda k: _re.sub(r"\b[a-z]", lambda m: m.group(0).upper(), k.replace("_", " "))
     write_json(os.path.join(OUT, "eu5", "location.json"), {
         "owner": [[r[1], r[2]] for r in T["owner"]],
         "culture": [[r[1], r[2]] for r in T["culture"]],
         "religion": [[r[1], r[2]] for r in T["religion"]],
         "where": T["where"],
-        "rows": [[l[0], l[1], l[2], l[6], l[7], l[8], l[13]] for l in eu5["locs"]],
+        "rows": [[l[0], 0 if l[1] == key_name(l[0]) else l[1], l[2], l[6], l[7], l[8], l[13]] for l in eu5["locs"]],
     })
     count += 1
 

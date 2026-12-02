@@ -18,6 +18,7 @@ const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.is
 const dataDir = join(DIST, 'data')
 const files = walk(dataDir).sort()
 const h = createHash('sha1')
+h.update(readFileSync(new URL('./finalize.mjs', import.meta.url)))
 for (const f of files) { h.update(f.slice(dataDir.length)); h.update(readFileSync(f)) }
 const dataId = h.copy().digest('hex').slice(0, 10)
 
@@ -50,8 +51,36 @@ const dataPath = join(dataDir, dataId)
 renameSync(tmp, dataPath)
 renameSync(join(DIST, 'index.html'), join(DIST, 'shell.html'))
 
-// 不再需要留在 dist 的构建期原始大文件 index.json（前端已改读 idx-map.json + idx-rest.json）
-if (existsSync(join(dataPath, 'index.json'))) unlinkSync(join(dataPath, 'index.json'))
+// 清理仅用于构建期、浏览器与 Worker 均不读取的原始大索引文件
+for (const dead of ['index.json', 'idx-rest.json', 'idx-eu4.json', 'idx-ck3.json', 'idx-v3.json']) {
+  const fp = join(dataPath, dead)
+  if (existsSync(fp)) unlinkSync(fp)
+}
+
+// 按游戏拆分 search/<lang>.json -> search/<game>/<lang>.json，让单游戏搜索与随机按钮秒开
+const searchDir = join(dataPath, 'search')
+if (existsSync(searchDir)) {
+  for (const fn of readdirSync(searchDir)) {
+    if (!fn.endsWith('.json')) continue
+    const lang = fn.slice(0, -5)
+    const raw = JSON.parse(readFileSync(join(searchDir, fn), 'utf8'))
+    const byGame = new Map(raw.games.map((g) => [g, { kinds: [], kindMap: new Map(), rows: [] }]))
+    for (const r of raw.rows) {
+      const g = raw.games[r[0]]
+      const bucket = byGame.get(g)
+      const kName = raw.kinds[r[1]]
+      let ki = bucket.kindMap.get(kName)
+      if (ki == null) { ki = bucket.kinds.length; bucket.kindMap.set(kName, ki); bucket.kinds.push(kName) }
+      bucket.rows.push(r[4] ? [ki, r[2], r[3], r[4]] : [ki, r[2], r[3]])
+    }
+    for (const [g, b] of byGame) {
+      const dir = join(searchDir, g)
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, `${lang}.json`), JSON.stringify({ kinds: b.kinds, rows: b.rows }))
+    }
+    unlinkSync(join(searchDir, fn))
+  }
+}
 
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 writeFileSync(join(DIST, '_headers'), `/*
@@ -90,7 +119,7 @@ function packAbsFile(f, quality, brOnly = false) {
   return [raw.length, br.length]
 }
 
-const PACK = ['idx-map.json', 'idx-rest.json', 'idx-eu4.json', 'idx-ck3.json', 'idx-v3.json', 'labels.json']
+const PACK = ['idx-map.json', 'labels.json']
 for (const name of PACK) {
   const full = join(dataPath, name)
   if (!existsSync(full)) continue
@@ -103,7 +132,8 @@ let sRaw = 0, sBr = 0, sCnt = 0
 for (const f of walk(dataPath)) {
   const rel = f.slice(dataPath.length + 1)
   if ((rel.startsWith('search/') || rel.startsWith('names/') || rel.startsWith('tbl/')) && rel.endsWith('.json')) {
-    const [r, b] = packAbsFile(f, 9, true)
+    const q = rel.startsWith('tbl/') ? 10 : 9
+    const [r, b] = packAbsFile(f, q, true)
     sRaw += r; sBr += b; sCnt++
   }
 }

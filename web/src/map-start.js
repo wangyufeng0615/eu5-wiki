@@ -26,22 +26,7 @@ function loadApp() {
   if (appStarted || !world.isConnected) return
   appStarted = true
   clearTimeout(appTimer)
-  const { preload, mapcss } = document.documentElement.dataset
-  if (preload) {
-    for (const href of preload.split(',')) {
-      if (!href) continue
-      const l = document.createElement('link')
-      l.rel = 'modulepreload'
-      l.href = href
-      document.head.appendChild(l)
-    }
-  }
-  if (mapcss) {
-    const l = document.createElement('link')
-    l.rel = 'stylesheet'
-    l.href = mapcss
-    document.head.appendChild(l)
-  }
+  // 先加载 24 KB 主程序让顶栏/搜索/切游戏瞬间可用，再由主程序并行拉取地图样式与 MapLibre
   void import(app).catch(() => { if (world.isConnected) status.textContent = world.dataset.detailError })
 }
 
@@ -218,6 +203,6 @@ firstImage.decode().then(() => requestAnimationFrame(() => {
   const navigation = performance.getEntriesByType('navigation')[0]
   if (navigation && navigation.responseEnd - navigation.responseStart > 2500) {
     // 实际传输慢时，先给首次点选留带宽。没有点选时仍会自动加载详细图层。
-    appTimer = setTimeout(() => { if (!request) loadApp() }, 8000)
+    appTimer = setTimeout(() => { if (!request) loadApp() }, 1500)
   } else loadApp()
 }), loadApp)

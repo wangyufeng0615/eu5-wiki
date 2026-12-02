@@ -61,21 +61,34 @@ export function createMap({ el, lang, data, view }) {
     for (const { source, ...layer } of DETAIL_LAYERS) map.addLayer({ ...layer, source: 'detail', 'source-layer': source })
   })
   const waitForTiles = () => new Promise((resolve) => {
+    if (map.getSource('detail') && map.isSourceLoaded('detail')) { resolve(true); return }
     let detailFailed = false
+    let done = false
+    const finish = (ok) => {
+      if (done) return
+      done = true
+      map.off('render', onCheck)
+      map.off('sourcedata', onCheck)
+      map.off('idle', onIdle)
+      map.off('error', onError)
+      resolve(ok)
+    }
     const onError = (e) => {
       if (e.sourceId === 'detail') {
         detailFailed = true
         console.error(e.error)
       }
     }
-    const onRender = () => {
-      if (!map.isSourceLoaded('detail')) return
-      map.off('render', onRender)
-      map.off('error', onError)
-      resolve(!detailFailed)
+    const onCheck = () => {
+      if (map.getSource('detail') && map.isSourceLoaded('detail')) finish(!detailFailed)
+    }
+    const onIdle = () => {
+      if (map.getSource('detail') && map.isSourceLoaded('detail')) finish(!detailFailed)
     }
     map.on('error', onError)
-    map.on('render', onRender)
+    map.on('render', onCheck)
+    map.on('sourcedata', onCheck)
+    map.on('idle', onIdle)
     map.triggerRepaint()
   })
   const ready = styleReady.then(waitForTiles)
@@ -222,6 +235,7 @@ export function createMap({ el, lang, data, view }) {
       animate ? map.flyTo({ ...opts, duration: 800 }) : map.jumpTo(opts)
     },
     async focusGeo(lon, lat, zoom = 5) {
+      await styleReady
       map.jumpTo({ center: [lon, lat], zoom })
       await waitForTiles()
       const pt = map.project([lon, lat])
@@ -229,7 +243,8 @@ export function createMap({ el, lang, data, view }) {
       if (f) api.select(f.properties.i)
     },
     view(center, zoom) { map.jumpTo({ center, zoom }) },
-    showView(view) {
+    async showView(view) {
+      await styleReady
       map.jumpTo(view)
       return waitForTiles()
     },
