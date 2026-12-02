@@ -3,8 +3,8 @@
 //  2. index.html 改名 shell.html
 //  3. 写 _headers
 //  4. 写 worker/build-info.js（数据路径、分片配置、四作统计与内联地图首屏）
-//  5. 大 JSON 文件（idx-*, search/*, names/*, labels）预压成 .br + .gz；
-//     矢量瓦片仅保留最高档 .br（省去数千文件，Cloudflare 自动为不支持 br 的客户端解压）
+//  5. 大 JSON 文件（map-meta, labels.*, idx-loc-*, search/*, names/*, tbl/*）与低缩放瓦片预压为最高档 Brotli-11；
+//     z=6 瓦片保留 .gz 供 Worker DecompressionStream('gzip') 零开销点选
 //  6. 检查 Workers 静态资源限制：文件数 ≤ 20000，单文件 ≤ 25 MiB
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, renameSync, mkdirSync, writeFileSync, statSync, unlinkSync, existsSync } from 'node:fs'
@@ -52,12 +52,12 @@ renameSync(tmp, dataPath)
 renameSync(join(DIST, 'index.html'), join(DIST, 'shell.html'))
 
 // 清理仅用于构建期、浏览器与 Worker 均不读取的原始大索引文件
-for (const dead of ['index.json', 'idx-rest.json', 'idx-eu4.json', 'idx-ck3.json', 'idx-v3.json']) {
+for (const dead of ['index.json', 'idx-rest.json', 'idx-eu4.json', 'idx-ck3.json', 'idx-v3.json', 'idx-map.json', 'labels.json']) {
   const fp = join(dataPath, dead)
   if (existsSync(fp)) unlinkSync(fp)
 }
 
-// 按游戏拆分 search/<lang>.json -> search/<game>/<lang>.json，让单游戏搜索与随机按钮秒开
+// 按游戏拆分 search/<lang>.json -> search/<game>/<lang>.json
 const searchDir = join(dataPath, 'search')
 if (existsSync(searchDir)) {
   for (const fn of readdirSync(searchDir)) {
@@ -119,15 +119,15 @@ function packAbsFile(f, quality, brOnly = false) {
   return [raw.length, br.length]
 }
 
-const PACK = ['idx-map.json', 'labels.json']
+const PACK = ['map-meta-en.json', 'map-meta-zh.json', 'labels.en.json', 'labels.zh.json', 'idx-loc-en.json', 'idx-loc-zh.json']
 for (const name of PACK) {
   const full = join(dataPath, name)
   if (!existsSync(full)) continue
   const [raw, br] = packAbsFile(full, 11, false)
-  console.log(`  ${name} ${(raw / 1e6).toFixed(2)} MB -> br ${(br / 1e6).toFixed(2)} MB`)
+  console.log(`  ${name} ${(raw / 1024).toFixed(1)} KB -> br ${(br / 1024).toFixed(1)} KB`)
 }
 
-// 预压跨游戏检索索引（search/*.json）与非中英译名表（names/**/*.json）
+// 预压跨游戏检索索引、译名表与单类目表分片
 let sRaw = 0, sBr = 0, sCnt = 0
 for (const f of walk(dataPath)) {
   const rel = f.slice(dataPath.length + 1)
@@ -137,23 +137,30 @@ for (const f of walk(dataPath)) {
     sRaw += r; sBr += b; sCnt++
   }
 }
-console.log(`  search+names (${sCnt} files) ${(sRaw / 1e6).toFixed(2)} MB -> br ${(sBr / 1e6).toFixed(2)} MB`)
+console.log(`  search+names+tbl (${sCnt} files) ${(sRaw / 1e6).toFixed(2)} MB -> br ${(sBr / 1e6).toFixed(2)} MB`)
 
-// 预压矢量瓦片（仅保留 .gz，兼容所有浏览器与 Worker DecompressionStream('gzip')，并省去一半文件数）
-let tRaw = 0, tGz = 0, tCnt = 0
+// 预压矢量瓦片：
+//  - tiles-ov / tiles-cul / tiles-rel (z0..2) 与 tiles/{3,4,5} -> Brotli-11（-25%~30% 传输体积）
+//  - tiles/6 -> gzip-9（供 Worker map-pick.js DecompressionStream('gzip') 点选与浏览器复用）
+let tBrRaw = 0, tBrOut = 0, tBrCnt = 0
+let tGzRaw = 0, tGzOut = 0, tGzCnt = 0
 for (const f of walk(dataPath)) {
   const rel = f.slice(dataPath.length + 1)
-  if (rel.startsWith('tiles/') && rel.endsWith('.pbf')) {
+  if (!rel.endsWith('.pbf')) continue
+  if (rel.startsWith('tiles-ov/') || rel.startsWith('tiles-cul/') || rel.startsWith('tiles-rel/') || /^tiles\/[0-5]\//.test(rel)) {
+    const [r, b] = packAbsFile(f, 11, true)
+    tBrRaw += r; tBrOut += b; tBrCnt++
+  } else if (rel.startsWith('tiles/6/')) {
     const raw = readFileSync(f)
     if (raw.length) {
       const gz = gzipSync(raw, { level: 9 })
       writeFileSync(`${f}.gz`, gz)
-      tRaw += raw.length; tGz += gz.length; tCnt++
+      tGzRaw += raw.length; tGzOut += gz.length; tGzCnt++
     }
     unlinkSync(f)
   }
 }
-console.log(`  tiles (${tCnt} files, gz-only) ${(tRaw / 1e6).toFixed(2)} MB -> gz ${(tGz / 1e6).toFixed(2)} MB`)
+console.log(`  tiles br11 (${tBrCnt} files) ${(tBrRaw / 1e6).toFixed(2)} MB -> ${(tBrOut / 1e6).toFixed(2)} MB | z6 gz (${tGzCnt} files) ${(tGzRaw / 1e6).toFixed(2)} MB -> ${(tGzOut / 1e6).toFixed(2)} MB`)
 
 const glyphFiles = walk(join(DIST, 'glyphs')).filter((f) => f.endsWith('.pbf'))
 let gRaw = 0, gBr = 0
@@ -163,7 +170,6 @@ for (const f of glyphFiles) {
 }
 console.log(`  glyphs (${glyphFiles.length} files, br-only) ${(gRaw / 1e6).toFixed(2)} MB -> br ${(gBr / 1e6).toFixed(2)} MB`)
 
-// 同时把 .indexnow-key 写入 dist/<key>.txt（若存在）
 const keyPath = new URL('../.indexnow-key', import.meta.url).pathname
 if (existsSync(keyPath)) {
   const k = readFileSync(keyPath, 'utf8').trim()

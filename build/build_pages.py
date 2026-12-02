@@ -91,7 +91,7 @@ def main():
         for cont in sorted(groups):
             rows = sorted(groups[cont], key=lambda x: x[0].casefold())
             lis = "".join(
-                f'<li><a href="/{lang}/location/{esc(lid)}">{esc(prov or pri)}</a>'
+                f'<li><a href="/{lang}/eu5/location/{esc(lid)}">{esc(prov or pri)}</a>'
                 + (f' <span class="more">({cnt})</span>' if cnt > 1 else "")
                 + "</li>"
                 for prov, lid, pri, cnt in rows
@@ -115,7 +115,7 @@ def main():
                 pri, alt = pick_name("eu5", kind, r[0], r[1], r[2], lang)
                 items.append((f"{kind}/{r[0]}", pri, alt))
             items.sort(key=lambda x: x[1].casefold())
-            write_text(os.path.join(list_root, "eu5", f"{kind}.{lang}.html"), render_list_links(items, "", lang))
+            write_text(os.path.join(list_root, "eu5", f"{kind}.{lang}.html"), render_list_links(items, "eu5/", lang))
             list_files += 1
 
     # ---------- 2. EU4 list HTMLs ----------
@@ -229,7 +229,7 @@ def main():
     )
 
     # ---------- 5. robots.txt ----------
-    disallow_maps = "\n".join(f"Disallow: /{l}/map/" for l in LANG_CODES)
+    disallow_maps = "\n".join(f"Disallow: /{l}/eu5/map/\nDisallow: /{l}/map/" for l in LANG_CODES)
     write_text(
         os.path.join(PUB, "robots.txt"),
         "User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: Bytespider\nUser-agent: CCBot\n"
@@ -249,21 +249,23 @@ def main():
 ## URL Structure
 
 - Supported languages: {", ".join(LANG_CODES)}
-- EU5 (default): {SITE}/{{lang}}/{{kind}}/{{id}}  (interactive map at {SITE}/{{lang}}/)
+- Wiki Hub (all 4 games): {SITE}/{{lang}}/
+- EU5: {SITE}/{{lang}}/eu5/{{kind}}/{{id}}  (interactive map at {SITE}/{{lang}}/eu5/)
 - EU4: {SITE}/{{lang}}/eu4/{{kind}}/{{id}}  (kinds: province, wonder)
 - CK3: {SITE}/{{lang}}/ck3/{{kind}}/{{id}}  (15 kinds: empire, kingdom, duchy, county, barony, character, house, culture, heritage, language, holy_site, project, titular titles)
 - Victoria 3: {SITE}/{{lang}}/v3/{{kind}}/{{id}}  (13 kinds: region, state, hub, starting_country, formable_country, other_country, character, trait, company, good, monument, culture, religion)
-- Category indexes (every entry linked, server-rendered): {SITE}/{{lang}}/list/{{kind}} (EU5) or {SITE}/{{lang}}/{{game}}/list/{{kind}}
+- Category indexes (every entry linked, server-rendered): {SITE}/{{lang}}/{{game}}/list/{{kind}}
 - Plain Markdown copy of any article: append `.md` to the article URL. It is meant for on-demand reading; robots.txt asks bulk crawlers to skip these copies because the HTML pages carry the same text.
 - Changelogs across all 6 mods: {SITE}/{{lang}}/changelog
 
 ## Example Pages
 
-- EU5 Interactive Map (EN / ZH): {SITE}/en/ , {SITE}/zh/
+- Wiki Hub (EN / ZH): {SITE}/en/ , {SITE}/zh/
+- EU5 Interactive Map (EN / ZH): {SITE}/en/eu5/ , {SITE}/zh/eu5/
 - CK3 Portal (EN / ZH): {SITE}/en/ck3/ , {SITE}/zh/ck3/
 - EU4 Portal (EN / ZH): {SITE}/en/eu4/ , {SITE}/zh/eu4/
 - Victoria 3 Portal (EN / ZH): {SITE}/en/v3/ , {SITE}/zh/v3/
-- Sample Articles: {SITE}/en/location/paris , {SITE}/en/ck3/county/c_roma , {SITE}/en/eu4/province/183 , {SITE}/en/v3/state/STATE_SVEALAND
+- Sample Articles: {SITE}/en/eu5/location/paris , {SITE}/en/ck3/county/c_roma , {SITE}/en/eu4/province/183 , {SITE}/en/v3/state/STATE_SVEALAND
 
 ## Mods on Steam Workshop
 

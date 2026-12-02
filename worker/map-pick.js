@@ -24,7 +24,6 @@ export async function pickLocation(assets, base, [x, y]) {
   const tx = x * factor, ty = y * factor
   const col = Math.floor(tx), row = Math.floor(ty)
   const compressed = await assets.fetch(`${base}/tiles/${MAX_TILE_ZOOM}/${col}/${row}.pbf.gz`)
-  // Empty tiles are stored as zero-byte .pbf files.
   if (compressed.status === 404) return null
   if (!compressed.ok) throw new Error(`Map tile returned ${compressed.status}`)
   const decoded = new Response(compressed.body.pipeThrough(new DecompressionStream('gzip')))
@@ -32,7 +31,6 @@ export async function pickLocation(assets, base, [x, y]) {
   if (!cells) return null
   const px = (tx - col) * cells.extent, py = (ty - row) * cells.extent
   let index
-  // Match the map's drawing order, with land above water.
   for (let k = cells.length - 1; k >= 0; k--) {
     const cell = cells.feature(k)
     if (!contains(cell.loadGeometry(), px, py)) continue
@@ -42,5 +40,6 @@ export async function pickLocation(assets, base, [x, y]) {
   if (!Number.isInteger(index)) return null
   const shard = await assets.fetch(`${base}/pick/${Math.floor(index / PICK_SHARD_SIZE)}.json`)
   if (!shard.ok) throw new Error(`Location index returned ${shard.status}`)
-  return (await shard.json())[index % PICK_SHARD_SIZE] ?? null
+  const id = (await shard.json())[index % PICK_SHARD_SIZE] ?? null
+  return id ? { id, idx: index } : null
 }

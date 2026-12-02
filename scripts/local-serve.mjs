@@ -22,7 +22,7 @@ const env = { ASSETS: { fetch: async (req) => (await file(new URL(typeof req ===
 http.createServer(async (req, res) => {
   const url = `http://localhost:${PORT}${req.url}`
   const p = new URL(url).pathname
-  let r = (!LANG_PATH.test(p) && p !== '/' && !p.endsWith('.br') && !p.endsWith('.gz') && !p.includes('/tiles/') && !p.includes('/search/') && !p.includes('/names/') && !p.includes('/tbl/')) ? await file(p) : null
+  let r = (!LANG_PATH.test(p) && p !== '/' && !p.endsWith('.br') && !p.endsWith('.gz') && !p.includes('/tiles') && !p.includes('/search/') && !p.includes('/names/') && !p.includes('/tbl/')) ? await file(p) : null
   if (!r) r = await worker.fetch(new Request(url, { headers: req.headers }), env, { waitUntil() {} })
   const h = Object.fromEntries(r.headers); delete h['content-security-policy']; delete h['strict-transport-security']
   let buf = Buffer.from(await r.arrayBuffer())

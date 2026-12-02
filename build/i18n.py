@@ -29,7 +29,7 @@ GAME_LANGS = {
 
 GAMES = {
     "eu5": {
-        "prefix": "",
+        "prefix": "eu5/",
         "short": {"zh": "EU5", "en": "EU5"},
         "name": {
             "zh": "欧陆风云 5", "en": "Europa Universalis V", "fr": "Europa Universalis V",

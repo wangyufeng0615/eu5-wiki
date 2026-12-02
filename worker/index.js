@@ -1,11 +1,13 @@
 // lore.wangyufeng.org 边缘程序（H2O 的 P 社 Mod 百科：四作、6 款 Mod、11 种官方语言）
-// 性能基础设施：
-//  - 全站内联关键 CSS（0 阻塞样式请求），EU5 首页脚本置于 </body> 前（零提前执行报错）
-//  - 支持 ?frag=1 轻量化 JSON 片段接口，配合前端悬停预取与 LRU 缓存实现站内秒切
-//  - EU5 条目页信息框改用 0 KB MapLibre 的纯 CSS Mercator 定位图（复用 6.7 KB 永久缓存 overview.webp）
-//  - 单类目表分片 tbl/<game>/<kind>.json、search/<lang>.json 与 names/ 走最高档 Brotli 预压
+// 路由架构：
+//  - /{lang}/               -> 四作百科总首页（超轻量 ~9 KB，无重型地图包）
+//  - /{lang}/eu5/           -> EU5 交互地图与首页（独立规范路径 + 全链路预加载）
+//  - /{lang}/eu5/map/...    -> EU5 地图定位/高亮
+//  - /{lang}/eu5/list/...   -> EU5 索引表
+//  - /{lang}/eu5/{kind}/{id}-> EU5 词条正文（支持 .md）
+//  - /{lang}/eu4/... /ck3/... /v3/... -> EU4 / CK3 / Victoria 3 门户、列表、词条
+//  - 旧 EU5 无前缀链接（/{lang}/{eu5_kind}/{id}、/{lang}/list/...、/{lang}/map/...）一律 301 永久重定向至 /{lang}/eu5/...
 import { BUILD } from './build-info.js'
-import { MAX_TILE_ZOOM } from '../web/src/map-data.js'
 import { pickCoordinates, pickLocation } from './map-pick.js'
 import {
   SITE, LANGS, LANG_CODES, LANG_SET, LANG_MAP, GAME_LANGS, GAME_LIST, GAMES, MODS,
@@ -17,10 +19,12 @@ import {
 const ID_RE = /^[A-Za-z0-9_.-]{1,120}$/
 const CL_ID_RE = /^[a-z0-9.-]{1,80}$/
 const TILE_RE = /^tiles\/(\d)\/(\d{1,2})\/(\d{1,2})\.pbf$/
+const TILE_OV_RE = /^tiles-(?:ov|cul|rel)\/(\d)\/(\d{1,2})\/(\d{1,2})\.pbf$/
 const GLYPH_RE = /^\/glyphs\/[A-Za-z0-9% _-]+\/\d+-\d+\.pbf$/
 const SEARCH_RE = /^search\/(?:(eu5|eu4|ck3|v3)\/)?([a-z]{2})\.json$/
 const NAMES_RE = /^names\/(eu5|ck3|v3)\/([a-z]{2})\.json$/
 const TBL_RE = /^tbl\/(eu5|eu4|ck3|v3)\/([a-z_]+)\.json$/
+const EU5_KINDS = new Set(GAMES.eu5.kinds)
 
 const AUTHOR = { '@type': 'Person', name: 'H2O (Wang Yufeng)', url: 'https://wangyufeng.org/' }
 const GAME_SCHEMA = {
@@ -47,7 +51,6 @@ const csp = (nonce) => [
 ].join('; ')
 
 const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return '' } }
-
 const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
 
 const SECURITY = {
@@ -99,6 +102,14 @@ function negotiateLang(req) {
 }
 
 const pickPair = (en, zh, lang) => (lang === 'zh' ? (zh || en || '') : (en || zh || ''))
+
+function targetHref(lang, game, target) {
+  if (!target) return ''
+  if (target.startsWith('http')) return target
+  if (/^(eu5|eu4|ck3|v3)\//.test(target)) return `/${lang}/${target}`
+  const pref = GAMES[game]?.prefix || ''
+  return `/${lang}/${pref}${target}`
+}
 
 function summary(text, max = 160) {
   const s = stripLinks(text || '').replace(/\s+/g, ' ').trim()
@@ -158,12 +169,14 @@ function headerHtml(lang, activeGame, activeSection, pathWithoutLang) {
   }).join('')
   const curGame = activeGame || 'eu5'
   const idxUrl = listPath(lang, curGame, GAMES[curGame].defaultKind)
+  const randTarget = activeGame || 'all'
+  const randHref = activeGame ? `${gameHomePath(lang, activeGame)}#random` : `/${lang}/#random`
   return `<div class="top-in">`
     + `<a id="brand" href="/${lang}/">${esc(t.site)}</a>`
     + `<nav id="games" aria-label="Games">${gameTabs}</nav>`
     + `<nav id="nav">`
     + `<a id="nav-list" href="${idxUrl}"${activeSection === 'list' ? ' class="on"' : ''}>${esc(t.list)}</a>`
-    + `<a id="nav-rand" href="${gameHomePath(lang, curGame)}#random" data-random="${curGame}">${esc(t.random)}</a>`
+    + `<a id="nav-rand" href="${randHref}" data-random="${randTarget}">${esc(t.random)}</a>`
     + `<a id="nav-cl" href="/${lang}/changelog"${activeSection === 'changelog' ? ' class="on"' : ''}>${esc(t.changelog)}</a>`
     + `</nav>`
     + `<div class="search" role="search"><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="${esc(t.search)}" aria-label="${esc(t.search)}" /><div id="results" hidden></div></div>`
@@ -171,18 +184,27 @@ function headerHtml(lang, activeGame, activeSection, pathWithoutLang) {
     + `</div>`
 }
 
-function fill(tpl, { lang, game = 'eu5', activeSection = '', path, title, head = '', page = '', inline = false }) {
+function eu5MapPreloads(lang) {
+  const lblLang = lang === 'zh' ? 'zh' : 'en'
+  return [
+    `<link rel="modulepreload" href="${BUILD.map.app}" fetchpriority="high" />`,
+    ...BUILD.map.preloads.map((href) => `<link rel="modulepreload" href="${href}" />`),
+    `<link rel="preload" as="fetch" href="${BUILD.data}/labels.${lblLang}.json" crossorigin />`,
+    ...(lang !== 'zh' && lang !== 'ja' && lang !== 'ko' ? ['<link rel="preload" as="fetch" href="/glyphs/Noto%20Sans%20Medium/0-255.pbf" crossorigin />'] : []),
+  ].join('')
+}
+
+function fill(tpl, { lang, game = '', activeSection = '', path, title, head = '', page = '', inline = false }) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   const rest = path.replace(/^\/[a-z]{2}/, '') || '/'
-  // 全站内联 CSS（仅 5.4 KB gzip，消除 100% 渲染阻塞样式请求，FCP 直接少一轮 300-600ms RTT）
+  const preloadTags = inline ? eu5MapPreloads(lang) : `<link rel="modulepreload" href="${BUILD.map.app}" />`
   let out = tpl
-    .replace(/<html lang="[^"]*">/, `<html lang="${info.bcp47}" data-lang="${lang}" data-game="${game}" data-data="${BUILD.data}" data-build="${BUILD.id}" data-app="${BUILD.map.app}" data-preload="${BUILD.map.preloads.join(',')}" data-mapcss="${BUILD.map.mapCss}">`)
-    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>${head}${inline ? '' : `<link rel="modulepreload" href="${BUILD.map.app}" />`}`)
+    .replace(/<html lang="[^"]*">/, `<html lang="${info.bcp47}" data-lang="${lang}" data-game="${game}" data-data="${BUILD.data}" data-build="${BUILD.id}" data-app="${BUILD.map.app}" data-preload="${BUILD.map.preloads.join(',')}">`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>${head}${preloadTags}`)
     .replace(BUILD.map.sheetTag, `<style>${BUILD.map.css}</style>`)
     .replace(/<header id="top">[\s\S]*?<\/header>/, `<header id="top">${headerHtml(lang, game, activeSection, rest)}</header>`)
     .replace('<main id="page" class="page"></main>', `<main id="page" class="page">${page}</main>`)
   if (inline) {
-    // 关键修复：移除 <head> 里的 appTag，把同步执行的内联启动脚本放到 </body> 前，确保 #slot-map 已解析完毕！
     out = out
       .replace(BUILD.map.appTag, '')
       .replace('</body>', `<script>${BUILD.map.startup}</script></body>`)
@@ -246,21 +268,18 @@ function fallbackBannerHtml(game, lang) {
   return `<div class="lang-note">${esc(t.fallbackNotice(avail))}</div>`
 }
 
-// 零字节 MapLibre 的纯 CSS Mercator 定位缩略图（复用 6.7 KB 永久缓存的 overview.webp）
 function staticLocatorHtml(geo, lang, kind, id, name) {
   if (!Array.isArray(geo) || geo.length !== 2) return ''
   const [lat, lon] = geo
   const clampedLat = Math.max(-80, Math.min(80, lat))
   const u = ((lon + 180) / 360)
   const v = (1 - Math.asinh(Math.tan(clampedLat * Math.PI / 180)) / Math.PI) / 2
-  // 放大到 768x768 的世界底图，将目标坐标定位在 276x156 视口中心
   const size = 768
   const bx = Math.round(138 - u * size)
   const by = Math.round(78 - v * size)
-  return `<a class="loc-mini" href="/${lang}/map/${kind}/${encodeURIComponent(id)}" title="${esc(name)}" style="background-image:url(${BUILD.data}/overview.webp);background-size:${size}px ${size}px;background-position:${bx}px ${by}px"><span class="loc-pin"></span></a>`
+  return `<a class="loc-mini" href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}" title="${esc(name)}" style="background-image:url(${BUILD.data}/overview.webp);background-size:${size}px ${size}px;background-position:${bx}px ${by}px"><span class="loc-pin"></span></a>`
 }
 
-// 参考资料有两种格式：纯网址字符串，或 { title, url, language? } 对象
 function sourceOf(s) {
   const url = typeof s === 'string' ? s : s?.url
   if (!url || !/^https?:\/\//.test(url)) return null
@@ -268,15 +287,11 @@ function sourceOf(s) {
   try { host = new URL(url).hostname.replace(/^www\./, '') } catch { return null }
   let title = typeof s === 'string' ? '' : (s.title || '').trim()
   if (!title) {
-    // 维基百科等网址取最后一段作为标题
     const raw = url.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() || ''
     let last = raw
-    try { last = decodeURIComponent(raw) } catch { /* 网址里有残缺的百分号编码时保留原样 */ }
+    try { last = decodeURIComponent(raw) } catch { /* keep raw */ }
     title = last.replace(/_/g, ' ').trim()
   }
-  // 不少标题是从网址截出来的路径片段。只处理两种明显的片段，真名（Ely、Saint-Malo、Al-Ula、中文标题）原样保留：
-  //  - 含数字的 ASCII 串：去扩展名、分隔符换空格；没有 4 个字母以上的单词（如 1kshc80fn5iix、NM-01-006-0153）就只显示站点名
-  //  - 全小写且带连字符或下划线：分隔符换空格（如 omradets-historia）
   if (title && !/[^\x00-\x7f]/.test(title) && !/\s/.test(title)) {
     if (/\d/.test(title)) {
       title = title.replace(/\.(pdf|html?|php|aspx?)$/i, '').replace(/[-_+.]+/g, ' ').trim()
@@ -309,13 +324,13 @@ function articleHtml(entry, game, kind, id, lang) {
     let cell
     if (!target) cell = esc(val)
     else if (target.startsWith('http')) cell = `<a href="${esc(target)}" target="_blank" rel="noopener">${esc(val)}</a>`
-    else cell = `<a href="/${lang}/${target}">${esc(val)}</a>`
+    else cell = `<a href="${targetHref(lang, game, target)}">${esc(val)}</a>`
     return `<tr><th>${esc(label)}</th><td>${cell}</td></tr>`
   }).join('')
 
   const locator = (game === 'eu5' && meta.g) ? staticLocatorHtml(meta.g, lang, kind, id, name) : ''
   const onMap = (game === 'eu5' && ['location', 'country', 'culture', 'religion'].includes(kind))
-    ? `<div class="ib-act"><a href="/${lang}/map/${kind}/${encodeURIComponent(id)}">${esc(t.onMap)}</a></div>`
+    ? `<div class="ib-act"><a href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}">${esc(t.onMap)}</a></div>`
     : ''
   const infobox = (rows || locator || onMap)
     ? `<aside class="infobox"><div class="ib-title">${esc(name)}</div>${locator}${rows ? `<table>${rows}</table>` : ''}${onMap}</aside>`
@@ -328,7 +343,7 @@ function articleHtml(entry, game, kind, id, lang) {
     const heading = relLabel(rkey, lang)
     const lis = items.map(([target, enV, zhV]) => {
       const lbl = pickPair(enV, zhV, lang)
-      return target ? `<li><a href="/${lang}/${target}">${esc(lbl)}</a></li>` : `<li>${esc(lbl)}</li>`
+      return target ? `<li><a href="${targetHref(lang, game, target)}">${esc(lbl)}</a></li>` : `<li>${esc(lbl)}</li>`
     }).join('')
     if (items.length > 60) {
       return `<details class="rel-more"><summary><h2>${esc(heading)}<span class="n">${items.length}</span></h2></summary><ul class="cols">${lis}</ul></details>`
@@ -410,7 +425,7 @@ function articleJsonLd(entry, game, kind, id, lang, url, desc) {
 function portalJsonLd(game, lang, title, desc, total) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   const gHome = `${SITE}${gameHomePath(lang, game)}`
-  const modId = GAMES[game].mods[0]
+  const modId = GAMES[game].collection || GAMES[game].mods[0]
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -456,6 +471,46 @@ function listJsonLd(game, kind, lang, title, desc, total, path) {
   }
 }
 
+// 四作总门户首页（/{lang}/）：轻量极速、对称布局、让版式本身说明一切
+function hubHomeHtml(lang) {
+  const t = ui(lang)
+  const cards = GAME_LIST.map((gid) => {
+    const g = GAMES[gid]
+    const info = BUILD.games[gid]
+    const homeUrl = gameHomePath(lang, gid)
+    const listUrl = listPath(lang, gid, g.defaultKind)
+    const primaryLabel = gid === 'eu5' ? (t.openMap || t.map) : (t.openPortal || t.browseAll)
+    const modRows = g.mods.map((mid) => {
+      const m = MODS[mid]
+      const cnt = m.kinds.reduce((a, k) => a + (info.counts[k] || 0), 0)
+      return `<li><a href="${listPath(lang, gid, m.kinds[0])}">${esc(modName(mid, lang))}</a>`
+        + `<span class="gc-r"><span class="gc-n">${cnt.toLocaleString()}</span> · `
+        + `<a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${mid}" target="_blank" rel="noopener">${esc(t.workshop)}</a></span></li>`
+    }).join('')
+    const topKinds = g.kinds
+      .filter((k) => info.counts[k])
+      .slice(0, 6)
+      .map((k) => `<a href="${listPath(lang, gid, k)}">${esc(kindLabel(k, lang))}</a>`)
+      .join('')
+    return `<section class="gcard gcard-${gid}">`
+      + `<header><h2><a href="${homeUrl}">${esc(gameName(gid, lang))}</a></h2>`
+      + `<span class="gc-tot">${info.total.toLocaleString()}</span></header>`
+      + `<div class="gc-act">`
+      + `<a class="btn-primary" href="${homeUrl}">${esc(primaryLabel)}</a>`
+      + `<a class="btn" href="${listUrl}">${esc(t.list)}</a>`
+      + `<span class="gc-langs">${esc(t.langsN ? t.langsN(GAME_LANGS[gid].length) : `${GAME_LANGS[gid].length} ${t.supportedLangs}`)}</span>`
+      + `</div>`
+      + `<ul class="gc-mods">${modRows}</ul>`
+      + `<div class="gc-kinds">${topKinds}</div>`
+      + `</section>`
+  }).join('')
+  return `<article class="article hub-home">`
+    + `<header class="hub-top"><h1>${esc(t.site)}</h1>`
+    + `<div class="hub-stat">${BUILD.total.toLocaleString()} ${esc(t.entriesN)} · <a href="/${lang}/changelog">${esc(t.changelog)}</a></div></header>`
+    + `<div class="game-grid">${cards}</div>`
+    + `</article>`
+}
+
 function eu5HomeHtml(lang) {
   const t = ui(lang)
   const g = BUILD.games.eu5
@@ -480,12 +535,15 @@ function eu5HomeHtml(lang) {
     + `</div></div>`
     + `<div class="mapcol">`
     + `<div id="slot-map">`
+    + `<div class="map-prog active" aria-hidden="true"></div>`
     + `<div class="map-preview" style="${preview}" tabindex="0" role="application" aria-label="${esc(t.map)}" data-details="${esc(t.mapDetails)}" data-detail-error="${esc(t.mapDetailError)}" data-finding="${esc(t.mapFinding)}" data-empty="${esc(t.mapEmpty)}" data-pick-error="${esc(t.mapPickError)}">`
     + `<div class="preview-pin" hidden></div>`
     + `<div class="map-zoom"><button type="button" data-zoom="0.5" aria-label="${esc(t.zoomIn)}">+</button><button type="button" data-zoom="-0.5" aria-label="${esc(t.zoomOut)}">−</button></div>`
-    + `<div class="map-status">${esc(t.mapLoading)}</div>`
+    + `<div class="map-status" role="status" aria-live="polite"><span class="spin-inline"></span><span class="ms-t">${esc(t.mapLoading)}</span></div>`
     + `<div class="map-attr">${esc(t.coast)}</div>`
-    + `</div></div>`
+    + `</div>`
+    + `<div class="map-busy" hidden role="status"><span class="spin-inline"></span><span>${esc(t.mapTilesLoading || t.loading)}</span></div>`
+    + `</div>`
     + `<div id="layerbar" class="layerbar"></div>`
     + `</div></div>`
 }
@@ -588,12 +646,12 @@ function tableSkeletonHtml() {
 async function notFound(env, origin, lang = 'zh', isFrag = false) {
   const t = ui(lang)
   const page = `<article class="article"><h1>${esc(t.notfound)}</h1><p><a href="/${lang}/">${esc(t.site)}</a></p></article>`
-  if (isFrag) return fragJson({ title: `${t.notfound} - ${t.site}`, game: 'eu5', activeSection: '', html: page }, 404)
+  if (isFrag) return fragJson({ title: `${t.notfound} - ${t.site}`, game: '', activeSection: '', html: page }, 404)
   const tpl = await shell(env, origin)
   return html(fill(tpl, { lang, path: `/${lang}/`, title: `${t.notfound} - ${t.site}`, head: '<meta name="robots" content="noindex">', page }), 404, { lang, cache: false })
 }
 
-async function packedAsset(req, env, origin, assetPath, contentType, { brOnly = false } = {}) {
+async function packedAsset(req, env, origin, assetPath, contentType, { brOnly = false, emptyIfMissing = false } = {}) {
   const acceptBr = /\bbr\b/.test(req.headers.get('Accept-Encoding') || '')
   const useBr = brOnly || acceptBr
   let asset = await env.ASSETS.fetch(new Request(`${origin}${assetPath}.${useBr ? 'br' : 'gz'}`))
@@ -609,7 +667,15 @@ async function packedAsset(req, env, origin, assetPath, contentType, { brOnly = 
       })
     }
   }
-  if (!asset.ok) return new Response('Not Found', { status: 404, headers: headers() })
+  if (!asset.ok) {
+    if (emptyIfMissing) {
+      return new Response(new Uint8Array(0), {
+        status: 200,
+        headers: headers({ 'Content-Type': contentType, 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' }),
+      })
+    }
+    return new Response('Not Found', { status: 404, headers: headers() })
+  }
   return new Response(req.method === 'HEAD' ? null : asset.body, {
     encodeBody: 'manual',
     headers: headers({
@@ -631,49 +697,62 @@ async function respond(req, env, ctx, make) {
   return res
 }
 
-function quickPanelHtml(entry, id, lang) {
-  const { meta, name, text } = entry
-  const t = ui(lang)
-  const cList = (lang === 'zh' ? meta.c?.zh : meta.c?.en) || []
-  const crumbs = cList.length ? `<div class="crumbs">${cList.map(esc).join(' › ')}</div>` : ''
-  const body = paras(text).map((p) => `<p>${renderRichText(p, lang, 'eu5')}</p>`).join('')
-  const rows = (meta.f || []).map(([fk, target, enV, zhV]) => {
-    const val = pickPair(enV, zhV, lang)
-    const link = target ? `<a href="/${lang}/${target}">${esc(val)}</a>` : esc(val)
-    return `<span class="qchip"><b>${esc(fieldLabel(fk, lang))}</b> ${link}</span>`
-  }).join('')
-  return `<div class="rel"><div class="rk">${esc(kindLabel('location', lang))}</div>`
-    + `${crumbs}<h2><a href="${entryPath(lang, 'eu5', 'location', id)}">${esc(name)}</a></h2>`
-    + (rows ? `<div class="qchips">${rows}</div>` : '')
-    + `<div class="text">${body}</div>`
-    + `<p><a href="${entryPath(lang, 'eu5', 'location', id)}">${esc(t.readMore)} →</a></p></div>`
+function panelCardHtml(kind, eid, entry, lang) {
+  if (!entry) return ''
+  const body = paras(entry.text).map((p) => `<p>${renderRichText(p, lang, 'eu5')}</p>`).join('')
+  return `<section class="rel"><div class="rk">${esc(kindLabel(kind, lang))}</div>`
+    + `<h2><a href="${entryPath(lang, 'eu5', kind, eid)}">${esc(entry.name)}</a></h2>`
+    + `<div class="text">${body}</div></section>`
 }
 
 async function handleMapPick(env, origin, url, lang) {
   const coords = pickCoordinates(url.searchParams)
   if (!coords) return new Response('Bad Request', { status: 400, headers: headers() })
-  const id = await pickLocation(env.ASSETS, `${origin}${BUILD.data}`, coords)
-  if (!id) return new Response(null, { status: 204, headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
-  const entry = await entryData(env, origin, 'eu5', 'location', id, lang)
-  if (!entry) return new Response(null, { status: 204, headers: headers() })
-  return Response.json({ id, html: quickPanelHtml(entry, id, lang) }, { headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
+  const hit = await pickLocation(env.ASSETS, `${origin}${BUILD.data}`, coords)
+  if (!hit) return new Response(null, { status: 204, headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
+  const { id, idx } = hit
+  const locE = await entryData(env, origin, 'eu5', 'location', id, lang)
+  if (!locE) return new Response(null, { status: 204, headers: headers() })
+  const findTarget = (pref) => {
+    const row = (locE.meta?.f || []).find((x) => typeof x[1] === 'string' && x[1].startsWith(pref))
+    return row ? row[1].slice(pref.length) : null
+  }
+  const owTag = findTarget('country/')
+  const culId = findTarget('culture/')
+  const relId = findTarget('religion/')
+  const [owE, cuE, reE] = await Promise.all([
+    owTag ? entryData(env, origin, 'eu5', 'country', owTag, lang).catch(() => null) : null,
+    culId ? entryData(env, origin, 'eu5', 'culture', culId, lang).catch(() => null) : null,
+    relId ? entryData(env, origin, 'eu5', 'religion', relId, lang).catch(() => null) : null,
+  ])
+  const fullHtml = panelCardHtml('location', id, locE, lang)
+    + panelCardHtml('country', owTag, owE, lang)
+    + panelCardHtml('culture', culId, cuE, lang)
+    + panelCardHtml('religion', relId, reE, lang)
+  return Response.json(
+    { id, idx, html: fullHtml },
+    { headers: headers({ 'Cache-Control': 'public, max-age=86400' }) },
+  )
 }
 
 async function handle(req, env, ctx) {
   const url = new URL(req.url)
   const { origin, pathname: path } = url
   if (url.hostname === 'eu5.wangyufeng.org') {
+    const segs = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
+    let dest = path
+    if (segs.length === 1 && LANG_SET.has(segs[0])) dest = `/${segs[0]}/eu5/`
+    else if (segs.length >= 2 && LANG_SET.has(segs[0]) && !['eu5', 'eu4', 'ck3', 'v3', 'changelog', '_map'].includes(segs[1])) {
+      dest = `/${segs[0]}/eu5/${segs.slice(1).join('/')}`
+    }
     return new Response(null, {
       status: 301,
-      headers: headers({
-        Location: `${SITE}${path}${url.search}`,
-        'Cache-Control': 'public, max-age=86400',
-      }),
+      headers: headers({ Location: `${SITE}${dest}${url.search}`, 'Cache-Control': 'public, max-age=86400' }),
     })
   }
   const isFrag = url.searchParams.get('frag') === '1'
 
-  // 1. 预压缩静态数据文件
+  // 1. 预压缩静态数据文件与双层矢量瓦片
   if (path.startsWith(`${BUILD.data}/`)) {
     const rel = path.slice(BUILD.data.length + 1)
     if (BUILD.packed.includes(rel)) {
@@ -682,7 +761,15 @@ async function handle(req, env, ctx) {
     if (SEARCH_RE.test(rel) || NAMES_RE.test(rel) || TBL_RE.test(rel)) {
       return packedAsset(req, env, origin, `${BUILD.data}/${rel}`, 'application/json; charset=utf-8', { brOnly: true })
     }
-    if (TILE_RE.test(rel)) {
+    if (TILE_OV_RE.test(rel)) {
+      return packedAsset(req, env, origin, `${BUILD.data}/${rel}`, 'application/vnd.mapbox-vector-tile', { brOnly: true, emptyIfMissing: true })
+    }
+    const tm = rel.match(TILE_RE)
+    if (tm) {
+      const z = Number(tm[1])
+      if (z < 6) {
+        return packedAsset(req, env, origin, `${BUILD.data}/${rel}`, 'application/vnd.mapbox-vector-tile', { brOnly: true, emptyIfMissing: true })
+      }
       const gz = await env.ASSETS.fetch(new Request(`${origin}${BUILD.data}/${rel}.gz`))
       if (!gz.ok) return new Response(new Uint8Array(0), { status: 200, headers: headers({ 'Content-Type': 'application/vnd.mapbox-vector-tile', 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*' }) })
       return new Response(req.method === 'HEAD' ? null : gz.body, {
@@ -706,8 +793,7 @@ async function handle(req, env, ctx) {
   const segs = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
   const lang = segs[0]
   if (LANG_SET.has(lang) && !path.includes('//')) {
-    // 语言首页与各游戏门户页以斜杠结尾（/zh/、/zh/eu4/），其余页面不带结尾斜杠
-    const isHome = segs.length === 1 || (segs.length === 2 && ['eu4', 'ck3', 'v3'].includes(segs[1]))
+    const isHome = segs.length === 1 || (segs.length === 2 && GAME_LIST.includes(segs[1]))
     const want = isHome ? `/${segs.join('/')}/` : path.replace(/\/+$/, '')
     if (want !== path) return Response.redirect(`${origin}${want}${url.search}`, 301)
   }
@@ -717,29 +803,23 @@ async function handle(req, env, ctx) {
 
   if (parts[0] === '_map' && parts[1] === 'pick') return handleMapPick(env, origin, url, lang)
 
-  // 3. /{lang}/eu5/... -> 301 到 /{lang}/...
-  if (parts[0] === 'eu5') {
-    const rest = parts.slice(1).join('/')
-    return Response.redirect(`${origin}/${lang}/${rest}`, 301)
-  }
-
-  // 4. EU5 首页（交互地图）
-  if (parts.length === 0 || (parts[0] === 'map' && parts.length <= 3)) {
+  // 3. 四作总首页（/{lang}/）
+  if (parts.length === 0) {
     return respond(req, env, ctx, async () => {
-      const title = `${t.homeTitle} - ${t.site}`
-      const page = eu5HomeHtml(lang)
-      if (isFrag) return fragJson({ title, game: 'eu5', activeSection: '', html: page })
+      const title = t.site
+      const page = hubHomeHtml(lang)
+      if (isFrag) return fragJson({ title, game: '', activeSection: '', html: page })
       const tpl = await shell(env, origin)
-      const desc = t.homeDesc(BUILD.games.eu5.counts.location || 0, BUILD.games.eu5.total, BUILD.total)
+      const desc = t.siteDesc
       return html(fill(tpl, {
-        lang, game: 'eu5', path: `/${lang}/`, title, inline: true,
+        lang, game: '', path: `/${lang}/`, title,
         head: headTags({ lang, title, desc, path: `/${lang}/`, ld: homeJsonLd(lang, desc), ogType: 'website' }),
         page,
       }), 200, { lang })
     })
   }
 
-  // 5. 全局更新日志
+  // 4. 全局更新日志
   if (parts[0] === 'changelog' && parts.length <= 3 && (parts.length === 1 || CL_ID_RE.test(parts[1])) && (parts.length < 3 || /^(?:[2-9]|[1-9]\d{1,2})$/.test(parts[2]))) {
     return respond(req, env, ctx, async () => {
       const list = await changelogIndex(env, origin)
@@ -747,10 +827,10 @@ async function handle(req, env, ctx) {
       if (parts.length === 1) {
         const title = `${t.changelog} - ${t.site}`
         const page = changelogListHtml(list, lang)
-        if (isFrag) return fragJson({ title, game: 'eu5', activeSection: 'changelog', html: page })
+        if (isFrag) return fragJson({ title, game: '', activeSection: 'changelog', html: page })
         const tpl = await shell(env, origin)
         return html(fill(tpl, {
-          lang, game: 'eu5', activeSection: 'changelog', path, title,
+          lang, game: '', activeSection: 'changelog', path, title,
           head: headTags({ lang, title, desc: t.changelogDesc, path }), page,
         }), 200, { lang })
       }
@@ -771,14 +851,37 @@ async function handle(req, env, ctx) {
     })
   }
 
-  let game = 'eu5'
-  let sub = parts
-  if (parts[0] === 'eu4' || parts[0] === 'ck3' || parts[0] === 'v3') {
-    game = parts[0]
-    sub = parts.slice(1)
+  // 5. 旧 EU5 无前缀链接 301 永久重定向至 /{lang}/eu5/...（零断链）
+  if (parts[0] === 'map' || parts[0] === 'list' || EU5_KINDS.has(parts[0])) {
+    const dest = `/${lang}/eu5/${parts.join('/')}`
+    return Response.redirect(`${origin}${dest}${url.search}`, 301)
   }
 
-  // 6a. EU4 / CK3 / V3 门户页
+  if (!GAME_LIST.includes(parts[0])) return notFound(env, origin, lang, isFrag)
+  const game = parts[0]
+  const sub = parts.slice(1)
+
+  // 6a. EU5 独立首页与交互地图（/{lang}/eu5/ 与 /{lang}/eu5/map/...）
+  if (game === 'eu5' && (sub.length === 0 || (sub[0] === 'map' && sub.length <= 3))) {
+    return respond(req, env, ctx, async () => {
+      const title = `${t.homeTitle} - ${t.site}`
+      const page = eu5HomeHtml(lang)
+      if (isFrag) return fragJson({ title, game: 'eu5', activeSection: '', html: page })
+      const tpl = await shell(env, origin)
+      const desc = t.homeDesc(BUILD.games.eu5.counts.location || 0, BUILD.games.eu5.total, BUILD.total)
+      return html(fill(tpl, {
+        lang, game: 'eu5', path: `/${lang}/eu5/`, title, inline: true,
+        head: headTags({
+          lang, game: 'eu5', title, desc, path: `/${lang}/eu5/`,
+          ld: portalJsonLd('eu5', lang, t.homeTitle, desc, BUILD.games.eu5.total),
+          ogType: 'website',
+        }),
+        page,
+      }), 200, { lang })
+    })
+  }
+
+  // 6b. EU4 / CK3 / V3 门户页
   if (game !== 'eu5' && sub.length === 0) {
     return respond(req, env, ctx, async () => {
       const portalData = await fetchJson(env, origin, `portal/${game}.json`)
@@ -801,7 +904,7 @@ async function handle(req, env, ctx) {
     })
   }
 
-  // 6b. 索引列表页
+  // 6c. 索引列表页
   if (sub[0] === 'list') {
     if (sub.length === 1) return Response.redirect(`${origin}${listPath(lang, game, GAMES[game].defaultKind)}`, 301)
     const kind = sub[1]
@@ -820,7 +923,6 @@ async function handle(req, env, ctx) {
           + `<h1>${esc(kName)} <span class="cnt-h">${cnt}</span></h1>`
           + (eff !== lang ? fallbackBannerHtml(game, lang) : '')
           + `<nav class="hub-kinds">${kindTabs}</nav>`
-        // 软导航（?frag=1）直接返回轻量骨架屏（~600 B），由前端秒拉几十 KB 单类目表分片渲染
         if (isFrag) {
           const page = `<article class="article hub" data-list-game="${game}" data-list-kind="${kind}">${header}<div id="table-slot">${tableSkeletonHtml()}</div></article>`
           return fragJson({ title, game, activeSection: 'list', html: page })
@@ -843,7 +945,7 @@ async function handle(req, env, ctx) {
     return notFound(env, origin, lang, isFrag)
   }
 
-  // 6c. 条目 Markdown 版
+  // 6d. 条目 Markdown 版
   if (sub.length === 2 && GAMES[game].kinds.includes(sub[0]) && sub[1].endsWith('.md')) {
     const kind = sub[0]
     const id = safeDecode(sub[1].slice(0, -3))
@@ -863,7 +965,7 @@ async function handle(req, env, ctx) {
     })
   }
 
-  // 6d. 条目正文页
+  // 6e. 条目正文页
   if (sub.length === 2 && GAMES[game].kinds.includes(sub[0])) {
     const kind = sub[0]
     const id = safeDecode(sub[1])

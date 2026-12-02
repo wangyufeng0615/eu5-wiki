@@ -7,6 +7,9 @@ const latitude = (y) => Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180 / Math
 const slot = document.getElementById('slot-map')
 const world = slot.querySelector('.map-preview')
 const status = slot.querySelector('.map-status')
+const statusText = status.querySelector('.ms-t') || status
+const statusSpin = status.querySelector('.spin-inline')
+const prog = slot.querySelector('.map-prog')
 const panel = document.getElementById('insp')
 const pin = world.querySelector('.preview-pin')
 const { lang, app } = document.documentElement.dataset
@@ -14,7 +17,7 @@ const initialId = world.dataset.location || ''
 const startingPoint = initialId ? [Number(world.dataset.lon), Number(world.dataset.lat)] : DEFAULT_CENTER
 let x = (startingPoint[0] + 180) / 360, y = mercatorY(startingPoint[1]), zoom = defaultMapZoom()
 let gesture, request, selected, revision = 0, transfer
-let appStarted = false, appTimer
+let appStarted = false
 const lifetime = new AbortController()
 const options = { signal: lifetime.signal }
 const panels = new Map([[initialId, { html: panel.innerHTML }]])
@@ -22,12 +25,20 @@ const size = () => 512 * 2 ** zoom
 const view = () => ({ center: [x * 360 - 180, latitude(y)], zoom })
 const idle = () => slot.dispatchEvent(new Event('map-preview-idle'))
 
+function setStatus(msg, spinning = true) {
+  statusText.textContent = msg
+  if (statusSpin) statusSpin.hidden = !spinning
+}
+
 function loadApp() {
   if (appStarted || !world.isConnected) return
   appStarted = true
-  clearTimeout(appTimer)
-  // 先加载 24 KB 主程序让顶栏/搜索/切游戏瞬间可用，再由主程序并行拉取地图样式与 MapLibre
-  void import(app).catch(() => { if (world.isConnected) status.textContent = world.dataset.detailError })
+  void import(app).catch(() => {
+    if (world.isConnected) {
+      setStatus(world.dataset.detailError, false)
+      prog?.classList.remove('active')
+    }
+  })
 }
 
 function draw() {
@@ -61,13 +72,14 @@ async function pick(clientX, clientY) {
   const u = wrap(x + (clientX - bounds.left - bounds.width / 2) / size())
   const v = y + (clientY - bounds.top - bounds.height / 2) / size()
   let message = world.dataset.details
+  let spinning = true
   try {
-    if (v < 0 || v >= 1) { message = world.dataset.empty; return }
-    status.textContent = world.dataset.finding
+    if (v < 0 || v >= 1) { message = world.dataset.empty; spinning = false; return }
+    setStatus(world.dataset.finding, true)
     performance.mark('eu5-map-pick-start')
     const url = `/${lang}/_map/pick?x=${Math.floor(u * PICK_COORD_SCALE)}&y=${Math.floor(v * PICK_COORD_SCALE)}`
     const response = await fetch(url, { signal: controller.signal, priority: 'high' })
-    if (response.status === 204) { message = world.dataset.empty; return }
+    if (response.status === 204) { message = world.dataset.empty; spinning = false; return }
     if (!response.ok) throw new Error(`Map pick returned ${response.status}`)
     const { id, html } = await response.json()
     if (request !== controller || !world.isConnected) return
@@ -75,16 +87,16 @@ async function pick(clientX, clientY) {
     if (panels.size >= 24 && !panels.has(id)) panels.delete([...panels.keys()].find((k) => k !== initialId))
     panels.set(id, selection)
     show(id, selection)
-    const path = `/${lang}/map/${encodeURIComponent(id)}`
+    const path = `/${lang}/eu5/map/${encodeURIComponent(id)}`
     if (location.pathname !== path) history.pushState(null, '', path)
     performance.mark('eu5-map-pick-result')
     window.dispatchEvent(new Event('map-preview-select'))
-  } catch (error) {
-    if (!controller.signal.aborted) message = world.dataset.pickError
+  } catch {
+    if (!controller.signal.aborted) { message = world.dataset.pickError; spinning = false }
   } finally {
     if (request === controller) {
       request = null
-      status.textContent = message
+      setStatus(message, spinning)
       idle()
       loadApp()
     }
@@ -156,18 +168,21 @@ window.addEventListener('popstate', () => {
   request = null
   const id = location.pathname.split('/map/')[1] || ''
   if (panels.has(id)) show(id, panels.get(id))
-  status.textContent = world.dataset.details
+  setStatus(world.dataset.details, true)
   idle()
 }, options)
 const resize = new ResizeObserver(draw)
 resize.observe(world)
 
 function dispose() {
-  clearTimeout(appTimer)
   lifetime.abort()
   request?.abort()
   resize.disconnect()
-  world.remove()
+  prog?.classList.remove('active')
+  if (world.isConnected) {
+    world.classList.add('fade-out')
+    setTimeout(() => world.remove(), 220)
+  }
   delete slot.previewMap
   idle()
 }
@@ -195,14 +210,22 @@ slot.previewMap = {
 }
 
 draw()
-status.textContent = world.dataset.details
+setStatus(world.dataset.details, true)
+// 帧 0 与 index/map/maplibre 全并行预取首屏 4 块低缩放融合瓦片 + 国名标注，交由 MapLibre 零重复消费
+{
+  const dataBase = document.documentElement.dataset.data || '/data'
+  const lblLang = lang === 'zh' ? 'zh' : 'en'
+  const pre = window.__eu5Pre || (window.__eu5Pre = { tiles: Object.create(null), labels: null })
+  if (!pre.labels) {
+    pre.labels = fetch(`${dataBase}/labels.${lblLang}.json`, { priority: 'high' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  }
+  for (const key of ['1/1/0', '1/0/0', '1/1/1', '1/0/1']) {
+    if (!pre.tiles[key]) {
+      pre.tiles[key] = fetch(`${dataBase}/tiles-ov/${key}.pbf`, { priority: 'high' }).then((r) => (r.ok ? r.arrayBuffer() : new ArrayBuffer(0))).catch(() => null)
+    }
+  }
+}
+loadApp()
 const firstImage = new Image()
 firstImage.src = world.style.getPropertyValue('--world').slice(4, -1)
-firstImage.decode().then(() => requestAnimationFrame(() => {
-  performance.mark('eu5-map-drag-ready')
-  const navigation = performance.getEntriesByType('navigation')[0]
-  if (navigation && navigation.responseEnd - navigation.responseStart > 2500) {
-    // 实际传输慢时，先给首次点选留带宽。没有点选时仍会自动加载详细图层。
-    appTimer = setTimeout(() => { if (!request) loadApp() }, 1500)
-  } else loadApp()
-}), loadApp)
+firstImage.decode().then(() => requestAnimationFrame(() => performance.mark('eu5-map-drag-ready')), () => {})

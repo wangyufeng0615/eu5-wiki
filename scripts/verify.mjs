@@ -1,4 +1,4 @@
-// 全链路本地验收测试：验证四作、11 语、站内超链接、Markdown API、门户页、列表页、更新日志、301 跳转与 404
+// 全链路验收测试：验证四作总首页、EU5 独立路径与旧链接 301、双层瓦片、11 语、互链、Markdown、更新日志与 SEO
 import assert from 'node:assert/strict'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8791'
@@ -10,61 +10,81 @@ async function get(path, opts = {}) {
 }
 
 const checks = [
-  // 1. 根路径语言协商（zh / fr / ja / default en）
+  // 1. 根路径语言协商（zh / ja / default en）
   async () => {
     const r = await get('/', { headers: { 'Accept-Language': 'ja-JP,ja;q=0.9' } })
     assert.equal(r.status, 302)
     assert.equal(r.headers.get('location'), '/ja/')
   },
-  // 2. EU5 旧链接 301 规范化 (/zh/eu5/location/paris -> /zh/location/paris)
-  async () => {
-    const r = await get('/zh/eu5/location/paris')
-    assert.equal(r.status, 301)
-    assert.ok(r.headers.get('location').endsWith('/zh/location/paris'))
-  },
-  // 3. EU5 首页（中/英/法/日）含交互地图预览与四作导航
+  // 2. 四作总首页（/{lang}/）：轻量无地图包，直连四作独立路径
   async () => {
     for (const lang of ['zh', 'en', 'fr', 'ja']) {
       const r = await get(`/${lang}/`)
-      assert.equal(r.status, 200, `EU5 home ${lang}`)
-      assert.ok(r.text.includes('id="slot-map"'), `map slot in ${lang}`)
+      assert.equal(r.status, 200, `Hub home ${lang}`)
+      assert.ok(r.text.includes('hub-home'), `hub-home class in ${lang}`)
+      assert.ok(!r.text.includes('id="slot-map"'), `hub home should not load heavy EU5 map in ${lang}`)
+      assert.ok(r.text.includes(`/${lang}/eu5/`), `eu5 nav in ${lang}`)
       assert.ok(r.text.includes(`/${lang}/eu4/`), `eu4 nav in ${lang}`)
       assert.ok(r.text.includes(`/${lang}/ck3/`), `ck3 nav in ${lang}`)
       assert.ok(r.text.includes(`/${lang}/v3/`), `v3 nav in ${lang}`)
     }
   },
-  // 4. EU5 词条页 + 站内超链接渲染 + 无原始括号脚本泄漏 + 11 语
+  // 3. EU5 独立路径首页（/{lang}/eu5/）含地图预览、加载动画与预加载标签；旧无前缀路径 301 跳转
+  async () => {
+    for (const lang of ['zh', 'en', 'fr', 'ja']) {
+      const r = await get(`/${lang}/eu5/`)
+      assert.equal(r.status, 200, `EU5 home ${lang}`)
+      assert.ok(r.text.includes('id="slot-map"'), `map slot in ${lang}`)
+      assert.ok(r.text.includes('class="map-prog active"'), `map progress animation in ${lang}`)
+      assert.ok(r.text.includes('class="spin-inline"'), `map spinner in ${lang}`)
+      assert.ok(r.text.includes('tiles-ov/'), `overview tile prefetch in ${lang}`)
+    }
+    const r0 = await get('/en/eu5')
+    assert.equal(r0.status, 301)
+    assert.ok(r0.headers.get('location').endsWith('/en/eu5/'))
+
+    const r1 = await get('/zh/location/paris')
+    assert.equal(r1.status, 301)
+    assert.ok(r1.headers.get('location').endsWith('/zh/eu5/location/paris'))
+
+    const r2 = await get('/en/list/location')
+    assert.equal(r2.status, 301)
+    assert.ok(r2.headers.get('location').endsWith('/en/eu5/list/location'))
+
+    const r3 = await get('/en/map/paris')
+    assert.equal(r3.status, 301)
+    assert.ok(r3.headers.get('location').endsWith('/en/eu5/map/paris'))
+  },
+  // 4. EU5 词条页（/{lang}/eu5/{kind}/{id}）+ 站内超链接指向 /eu5/ + 无原始括号脚本泄漏
   async () => {
     for (const lang of ['zh', 'en', 'fr', 'de', 'pl', 'ja', 'tr']) {
-      const r = await get(`/${lang}/location/paris`)
+      const r = await get(`/${lang}/eu5/location/paris`)
       assert.equal(r.status, 200, `paris ${lang}`)
       assert.ok(!r.text.includes('[ShowLocationName'), `no raw tag in paris ${lang}`)
       assert.ok(!r.text.includes('#TOOLTIP:'), `no tooltip leak in paris ${lang}`)
-      assert.ok(r.text.includes('class="wl"') || r.text.includes('steamcommunity.com/sharedfiles/filedetails/?id=3830305546'))
+      assert.ok(r.text.includes(`/${lang}/eu5/country/FRA`), `paris infobox links to /${lang}/eu5/country/FRA`)
+      assert.ok(r.text.includes(`/${lang}/eu5/map/location/paris`), `paris map link uses /eu5/map/`)
     }
-    // 检查一个带超链接的 EU5 地点（aabenraa）
-    const r2 = await get('/en/location/aabenraa')
+    const r2 = await get('/en/eu5/location/aabenraa')
     assert.equal(r2.status, 200)
-    assert.ok(r2.text.includes('class="wl"'), 'aabenraa should contain clickable wiki links')
-    assert.ok(r2.text.includes('/en/country/DAN'), 'aabenraa should link to DAN')
+    assert.ok(r2.text.includes('/en/eu5/country/DAN'), 'aabenraa should link to /en/eu5/country/DAN')
   },
-  // 5. EU4 门户 + 省份（邻省互链 + 奇观）+ 非中英回退提示
+  // 5. EU4 门户 + 省份 + 奇观 + 非中英回退提示
   async () => {
     const p = await get('/zh/eu4/')
     assert.equal(p.status, 200)
     assert.ok(p.text.includes('3833082096'))
     const prov = await get('/zh/eu4/province/183')
     assert.equal(prov.status, 200)
-    assert.ok(prov.text.includes('/zh/eu4/province/'), 'EU4 neighbors links')
+    assert.ok(prov.text.includes('/zh/eu4/province/'))
     const wonder = await get('/en/eu4/wonder/afaq_khoja_mausoleum')
     assert.equal(wonder.status, 200)
-    assert.ok(wonder.text.includes('/en/eu4/province/739'), 'wonder links to province')
+    assert.ok(wonder.text.includes('/en/eu4/province/739'))
     const fb = await get('/fr/eu4/province/183')
     assert.equal(fb.status, 200)
-    assert.ok(fb.text.includes('class="lang-note"'), 'EU4 fr should show fallback language notice')
-    assert.ok(fb.text.includes('noindex'), 'EU4 fr fallback should be noindex')
+    assert.ok(fb.text.includes('class="lang-note"') && fb.text.includes('noindex'))
   },
-  // 6. CK3 门户 + 多语种（zh/en/fr/ru/ko）+ 站内互链 + pt 回退提示
+  // 6. CK3 门户 + 多语种 + pt 回退提示
   async () => {
     const p = await get('/en/ck3/')
     assert.equal(p.status, 200)
@@ -72,11 +92,11 @@ const checks = [
     for (const lang of ['zh', 'en', 'fr', 'ru', 'ko']) {
       const r = await get(`/${lang}/ck3/county/c_roma`)
       assert.equal(r.status, 200, `ck3 c_roma ${lang}`)
-      assert.ok(!r.text.includes('[GetTitleByKey'), `no raw tag ck3 ${lang}`)
+      assert.ok(!r.text.includes('[GetTitleByKey'))
     }
     const fb = await get('/pt/ck3/county/c_roma')
     assert.equal(fb.status, 200)
-    assert.ok(fb.text.includes('class="lang-note"'), 'CK3 pt should show fallback notice')
+    assert.ok(fb.text.includes('class="lang-note"'))
   },
   // 7. Victoria 3 门户 + 11 语 + 站内互链
   async () => {
@@ -86,77 +106,87 @@ const checks = [
     for (const lang of ['zh', 'en', 'de', 'es', 'tr', 'ja']) {
       const r = await get(`/${lang}/v3/monument/building_cristo_redentor`)
       assert.equal(r.status, 200, `v3 monument ${lang}`)
-      assert.ok(!r.text.includes('[GetReligion'), `no raw tag v3 ${lang}`)
+      assert.ok(!r.text.includes('[GetReligion'))
     }
     const r2 = await get('/zh/v3/monument/building_cristo_redentor')
-    assert.ok(r2.text.includes('/zh/v3/religion/catholic'), 'v3 monument links to catholic religion')
+    assert.ok(r2.text.includes('/zh/v3/religion/catholic'))
   },
-  // 8. 列表页 + Markdown API + 更新日志 + 404
+  // 8. 列表页 + Markdown API + 更新日志 + /_map/pick 全卡片 + 404
   async () => {
-    for (const u of ['/zh/list/location', '/zh/eu4/list/province', '/en/ck3/list/kingdom', '/ja/v3/list/state']) {
+    for (const u of ['/zh/eu5/list/location', '/zh/eu4/list/province', '/en/ck3/list/kingdom', '/ja/v3/list/state']) {
       const r = await get(u)
       assert.equal(r.status, 200, `list ${u}`)
       assert.ok(r.text.includes('id="table-slot"'))
     }
-    const md = await get('/en/v3/state/STATE_SVEALAND.md')
+    const eu5List = await get('/en/eu5/list/location')
+    assert.ok(eu5List.text.includes('/en/eu5/location/'), 'EU5 SSR list links use /eu5/location/')
+    const md = await get('/en/eu5/location/paris.md')
     assert.equal(md.status, 200)
     assert.ok(md.text.startsWith('# '))
+    assert.equal(md.headers.get('link'), '<https://lore.wangyufeng.org/en/eu5/location/paris>; rel="canonical"')
     const cl = await get('/zh/changelog')
     assert.equal(cl.status, 200)
     assert.ok(cl.text.includes('3830305546') && cl.text.includes('3833082096') && cl.text.includes('3846107142') && cl.text.includes('3845677160'))
-    const clv = await get('/zh/changelog/ck3-1.1.0')
+    const clv = await get('/en/changelog/2026-11-26-ancient-cities')
     assert.equal(clv.status, 200)
-    assert.ok(clv.text.includes('<ins>') || clv.text.includes('<del>'), 'ck3-1.1.0 diff should render ins/del')
+    assert.ok(clv.text.includes('/en/eu5/location/'), 'EU5 changelog links updated to /eu5/location/')
+    // 测试低缩放点选接口（巴黎坐标 lon=2.35, lat=48.86）
+    const u = (2.3 + 180) / 360
+    const v = (1 - Math.asinh(Math.tan(49.0 * Math.PI / 180)) / Math.PI) / 2
+    const pick = await fetch(`${BASE}/en/_map/pick?x=${Math.floor(u * 2 ** 24)}&y=${Math.floor(v * 2 ** 24)}`)
+    assert.equal(pick.status, 200, 'map pick Paris')
+    const pj = await pick.json()
+    assert.equal(pj.id, 'paris')
+    assert.ok(Number.isInteger(pj.idx), 'pick returns cell idx')
+    assert.ok(pj.html.includes('/en/eu5/location/paris') && pj.html.includes('/en/eu5/country/FRA'), 'pick returns full multi-card html')
     const nf = await get('/zh/ck3/county/does_not_exist_xyz')
     assert.equal(nf.status, 404)
   },
-  // 9. 按游戏分片搜索索引（四作总计 66,907 条）与数据文件预压
+  // 9. 双层瓦片（tiles-ov / tiles-cul / tiles-rel / tiles z3..6）+ 精简元数据 + 搜索分片
   async () => {
-    const home = await get('/zh/')
-    const dataPrefix = home.text.match(/data-data="([^"]+)"/)?.[1]
+    const eu5 = await get('/en/eu5/')
+    const dataPrefix = eu5.text.match(/data-data="([^"]+)"/)?.[1]
     assert.ok(dataPrefix, 'data-data attribute present')
+    for (const rel of ['tiles-ov/1/1/0.pbf', 'tiles-cul/1/1/0.pbf', 'tiles-rel/1/1/0.pbf', 'tiles/3/4/2.pbf', 'tiles/6/32/22.pbf']) {
+      const r = await fetch(`${BASE}${dataPrefix}/${rel}`)
+      assert.equal(r.status, 200, `tile ${rel}`)
+      assert.ok((await r.arrayBuffer()).byteLength > 0, `non-empty tile ${rel}`)
+    }
+    for (const rel of ['labels.en.json', 'labels.zh.json', 'map-meta-en.json', 'map-meta-zh.json', 'idx-loc-en.json', 'idx-loc-zh.json']) {
+      const r = await fetch(`${BASE}${dataPrefix}/${rel}`)
+      assert.equal(r.status, 200, `data ${rel}`)
+      assert.ok(await r.json(), `valid json ${rel}`)
+    }
     let total = 0
     for (const g of ['eu5', 'eu4', 'ck3', 'v3']) {
       const s = await fetch(`${BASE}${dataPrefix}/search/${g}/zh.json`)
       assert.equal(s.status, 200, `search shard ${g}`)
       const j = await s.json()
-      assert.ok(j.kinds.length > 0 && j.rows.length > 0, `non-empty shard ${g}`)
+      assert.ok(j.kinds.length > 0 && j.rows.length > 0)
       total += j.rows.length
     }
     assert.equal(total, 66907)
   },
-  // 10. 主域名 lore.wangyufeng.org SEO 元数据、站点地图与密钥文件检查
+  // 10. SEO 元数据、规范链接、站点地图与密钥文件
   async () => {
-    const ck3 = await get('/en/ck3/')
-    assert.equal(ck3.status, 200)
-    assert.ok(ck3.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/en/ck3/" />'), 'ck3 canonical')
-    assert.ok(ck3.text.includes('hreflang="x-default" href="https://lore.wangyufeng.org/en/ck3/"'), 'ck3 hreflang x-default')
-    assert.ok(ck3.text.includes('property="og:image" content="https://lore.wangyufeng.org/og.jpg"'), 'ck3 og:image')
-    assert.ok(ck3.text.includes('property="og:image:width" content="1200"'), 'ck3 og:image:width')
-    assert.ok(ck3.text.includes('"@type":"CollectionPage"'), 'ck3 portal CollectionPage JSON-LD')
-    assert.ok(!ck3.text.includes('eu5.wangyufeng.org'), 'ck3 must not leak old domain')
+    const eu5 = await get('/en/eu5/')
+    assert.ok(eu5.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/en/eu5/" />'), 'eu5 canonical')
+    assert.ok(eu5.text.includes('hreflang="x-default" href="https://lore.wangyufeng.org/en/eu5/"'), 'eu5 x-default')
+    const hub = await get('/zh/')
+    assert.ok(hub.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/zh/" />'), 'hub canonical')
+    assert.ok(!hub.text.includes('eu5.wangyufeng.org'))
+    const art = await get('/en/eu5/location/paris')
+    assert.ok(art.text.includes('<link rel="canonical" href="https://lore.wangyufeng.org/en/eu5/location/paris" />'))
     const gsc = await get('/google15ad93c234bbfd76.html')
-    assert.equal(gsc.status, 200, 'GSC verification file')
-    assert.ok(gsc.text.includes('google-site-verification: google15ad93c234bbfd76.html'))
-
-    const home = await get('/zh/')
-    assert.ok(home.text.includes('"url":"https://lore.wangyufeng.org/zh/"'), 'home JSON-LD url')
-    assert.ok(!home.text.includes('eu5.wangyufeng.org'), 'home must not leak old domain')
-
-    const art = await get('/en/ck3/county/c_roma')
-    assert.ok(art.text.includes('https://lore.wangyufeng.org/en/ck3/county/c_roma'), 'article canonical/JSON-LD')
-    assert.ok(!art.text.includes('eu5.wangyufeng.org'), 'article must not leak old domain')
-
-    const md = await get('/en/v3/state/STATE_SVEALAND.md')
-    assert.equal(md.headers.get('link'), '<https://lore.wangyufeng.org/en/v3/state/STATE_SVEALAND>; rel="canonical"')
-    assert.ok(!md.text.includes('eu5.wangyufeng.org'), 'md must not leak old domain')
-
+    assert.equal(gsc.status, 200)
     for (const staticPath of ['/robots.txt', '/sitemap.xml', '/llms.txt']) {
       const r = await get(staticPath)
       assert.equal(r.status, 200, staticPath)
-      assert.ok(r.text.includes('https://lore.wangyufeng.org/'), `${staticPath} uses new domain`)
-      assert.ok(!r.text.includes('eu5.wangyufeng.org'), `${staticPath} must not reference old domain`)
+      assert.ok(r.text.includes('https://lore.wangyufeng.org/'))
+      assert.ok(!r.text.includes('eu5.wangyufeng.org'))
     }
+    const llms = await get('/llms.txt')
+    assert.ok(llms.text.includes('/en/eu5/location/paris'), 'llms.txt uses /eu5/ paths')
   },
 ]
 

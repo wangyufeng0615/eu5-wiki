@@ -401,3 +401,77 @@ html[lang="fr"], html[lang="de"], html[lang="es"], html[lang="pt-BR"], html[lang
 /* 预留图层栏高度，消除首屏 CLS */
 .layerbar { min-height: 40px; }
 .hub-g { content-visibility: auto; contain-intrinsic-size: 0 320px; }
+
+/* ===== 精简内联 MapLibre 基础样式（省去 68 KB maplibre-gl.css 外部请求） ===== */
+.maplibregl-map { font: 12px/20px var(--sans); overflow: hidden; position: relative; -webkit-tap-highlight-color: transparent; }
+.maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.maplibregl-canvas-container.maplibregl-interactive { cursor: grab; user-select: none; }
+.maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.maplibregl-control-container { pointer-events: none; }
+.maplibregl-ctrl-top-right { position: absolute; top: 0; right: 0; z-index: 2; pointer-events: none; }
+.maplibregl-ctrl-bottom-right { position: absolute; bottom: 0; right: 0; z-index: 2; pointer-events: none; }
+.maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 10px 10px 0 0; float: right; clear: both; pointer-events: auto; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl { margin: 0; float: right; clear: both; pointer-events: auto; }
+.maplibregl-ctrl-group { background: #fff; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); }
+.maplibregl-ctrl-group button { width: 31px; height: 30px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: #fff; color: var(--text); }
+.maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+.maplibregl-ctrl-group button:hover { background: var(--bg2); }
+.maplibregl-ctrl-group .maplibregl-ctrl-icon { display: block; width: 100%; height: 100%; background-repeat: no-repeat; background-position: center; }
+.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon::before { content: "+"; font-size: 20px; line-height: 28px; display: block; text-align: center; }
+.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon::before { content: "−"; font-size: 20px; line-height: 28px; display: block; text-align: center; }
+.maplibregl-ctrl-attrib { background: rgba(255, 255, 255, 0.84); padding: 2px 6px; font-size: 11px; color: var(--muted); }
+.maplibregl-ctrl-attrib.maplibregl-compact { display: flex; align-items: center; gap: 4px; border-top-left-radius: 3px; }
+.maplibregl-ctrl-attrib-button { display: none; }
+.maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; pointer-events: none; }
+
+/* ===== 地图全场景 Loading 动画与无缝交接 ===== */
+.map-preview { transition: opacity 0.22s ease; }
+.map-preview.fade-out { opacity: 0; pointer-events: none; }
+.map-prog {
+  position: absolute; top: 0; left: 0; right: 0; height: 3px; z-index: 5;
+  pointer-events: none; opacity: 0; transition: opacity 0.2s ease;
+  background: linear-gradient(90deg, rgba(51, 102, 204, 0.12) 0%, #3366cc 45%, #5b8ff9 55%, rgba(51, 102, 204, 0.12) 100%);
+  background-size: 200% 100%;
+}
+.map-prog.active { opacity: 1; animation: map-prog-flow 1.15s infinite linear; }
+@keyframes map-prog-flow { 0% { background-position: 180% 0; } 100% { background-position: -20% 0; } }
+
+.map-status, .map-busy {
+  position: absolute; z-index: 4; top: 12px; left: 12px;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 5px 11px; border: 1px solid var(--line); border-radius: 3px;
+  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  font-size: 13px; color: var(--text); pointer-events: none;
+}
+.map-busy[hidden] { display: none; }
+.map-pin-dot {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+  border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(179, 36, 36, 0.35), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.layerbar button.busy::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px;
+  border: 1.8px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ===== 四作总门户首页（/{lang}/） ===== */
+.hub-home { max-width: 1120px; }
+.hub-top { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; border-bottom: 1px solid var(--line2); padding-bottom: 10px; margin-bottom: 20px; }
+.hub-top h1 { margin: 0; padding: 0; border: 0; font-size: 32px; }
+.hub-stat { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.gcard { border: 1px solid var(--line); border-radius: 2px; padding: 16px 18px; background: #fff; display: flex; flex-direction: column; gap: 12px; }
+.gcard header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--bg3); padding-bottom: 8px; }
+.gcard h2 { margin: 0; padding: 0; border: 0; font-size: 22px; }
+.gcard h2 a { color: var(--text); }
+.gc-tot { font-size: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.gc-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gc-langs { margin-left: auto; font-size: 12.5px; color: var(--faint); }
+.gc-mods { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; }
+.gc-mods li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 8px; background: var(--bg2); border: 1px solid var(--bg3); border-radius: 2px; }
+.gc-r { flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gc-kinds { display: flex; flex-wrap: wrap; gap: 5px 10px; font-size: 13px; padding-top: 4px; border-top: 1px dotted var(--bg3); margin-top: auto; }
+@media (max-width: 820px) {
+  .game-grid { grid-template-columns: 1fr; }
+}
