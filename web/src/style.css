@@ -252,3 +252,95 @@ blockquote { margin: 0; padding: 10px 14px; border-left: 3px solid var(--line2);
 .cl-empty { color: var(--faint); }
 .cl-pager { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 14px 0; font-size: 14px; }
 .cl-pager strong { color: var(--text); }
+
+/* ===== 四作 11 语 P 社 Mod 百科扩展样式 ===== */
+html[lang="fr"], html[lang="de"], html[lang="es"], html[lang="pt-BR"], html[lang="pl"], html[lang="ru"], html[lang="tr"] {
+  --read: "Source Serif 4", Georgia, serif;
+}
+
+.top-in { gap: 16px; }
+#brand { font-size: 21px; }
+#games { display: flex; gap: 4px; align-items: center; border-right: 1px solid var(--line); padding-right: 14px; }
+#games a { padding: 4px 10px; font-size: 13.5px; font-weight: 600; color: var(--muted); border-radius: 2px; border: 1px solid transparent; white-space: nowrap; }
+#games a:hover { color: var(--text); background: var(--bg2); text-decoration: none; }
+#games a.on { color: var(--text); background: var(--bg2); border-color: var(--line2); }
+#nav { gap: 14px; font-size: 13.5px; }
+#lang-sel { height: 34px; padding: 0 8px; border: 1px solid var(--line2); border-radius: 2px; background: var(--bg2); font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+#lang-sel:hover { background: var(--bg3); }
+
+/* 跨游戏搜索栏 */
+.sbar { display: flex; gap: 4px; padding: 6px 8px; background: var(--bg2); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+.sbar button { padding: 2px 8px; font-size: 12px; border: 1px solid var(--line); background: #fff; border-radius: 2px; color: var(--muted); }
+.sbar button.on { background: var(--text); color: #fff; border-color: var(--text); }
+.sg { flex: none; font-size: 11px; font-weight: 600; padding: 1px 5px; border-radius: 2px; border: 1px solid var(--line); color: var(--muted); background: var(--bg2); }
+.sg-eu5 { border-color: #9ab3d6; color: #244a7c; background: #eff5fc; }
+.sg-eu4 { border-color: #d6b68a; color: #7a4b12; background: #fdf6ec; }
+.sg-ck3 { border-color: #d0a4b8; color: #7a264a; background: #fbf0f5; }
+.sg-v3  { border-color: #9dc2ad; color: #1f5c3a; background: #eff8f3; }
+#results .sn { font-weight: 500; }
+
+/* 站内互链与语言提示 */
+.wl { color: var(--link); border-bottom: 1px dotted rgba(51, 102, 204, 0.35); }
+.wl:hover { border-bottom-color: var(--link); text-decoration: none; }
+.lang-note { margin: 8px 0 14px; padding: 8px 12px; background: var(--bg2); border-left: 3px solid var(--line2); font-size: 13.5px; color: var(--muted); }
+.art-foot { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
+
+/* EU5 首页侧栏 Mod 卡与其他游戏快链 */
+.modcards { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
+.modcard { padding: 9px 11px; border: 1px solid var(--line); background: var(--bg2); border-radius: 2px; }
+.mc-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.mc-n { font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.mc-links { margin-top: 4px; font-size: 13px; color: var(--muted); }
+.coll-row { margin: 8px 0 14px; font-size: 13.5px; font-weight: 500; }
+.other-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-top: 12px; border-top: 1px solid var(--bg3); }
+.gpill { display: flex; flex-direction: column; padding: 7px 8px; border: 1px solid var(--line); border-radius: 2px; background: #fff; color: var(--text); }
+.gpill:hover { background: var(--bg2); text-decoration: none; }
+.gpill strong { font-size: 13px; }
+.gpill span { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.qchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.qchip { font-size: 12.5px; padding: 2px 7px; background: var(--bg2); border: 1px solid var(--bg3); border-radius: 2px; }
+.qchip b { font-weight: 500; color: var(--faint); margin-right: 4px; }
+
+/* EU4 / CK3 / Victoria 3 门户页 */
+.portal-page { max-width: 1120px; }
+.portal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.portal-head h1 { margin: 0 0 6px; }
+.portal-head .lead { margin: 0; color: var(--muted); max-width: 560px; }
+.portal-mod { flex: none; min-width: 280px; max-width: 380px; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--line); border-radius: 2px; }
+.pm-name { font-weight: 600; font-size: 14.5px; margin-bottom: 8px; }
+.pm-name .ver { font-weight: 400; color: var(--faint); font-size: 12.5px; margin-left: 4px; }
+.pm-act { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.btn, .btn-primary { display: inline-block; padding: 4px 10px; font-size: 13px; border-radius: 2px; border: 1px solid var(--line2); background: #fff; color: var(--text); }
+.btn:hover { background: var(--bg3); text-decoration: none; }
+.btn-primary { background: var(--link); border-color: var(--link); color: #fff; }
+.btn-primary:hover { background: #2653b3; text-decoration: none; }
+.pm-langs { display: flex; flex-wrap: wrap; gap: 4px; }
+.ltag { font-size: 11.5px; padding: 1px 6px; background: #fff; border: 1px solid var(--line); border-radius: 2px; color: var(--muted); }
+.ltag.on { border-color: var(--text); color: var(--text); font-weight: 600; }
+
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.pcard { border: 1px solid var(--line); border-radius: 2px; padding: 12px 14px; background: #fff; display: flex; flex-direction: column; }
+.pcard header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--bg3); padding-bottom: 6px; margin-bottom: 8px; }
+.pcard h2 { margin: 0; font-size: 18px; border: 0; padding: 0; }
+.pcard .cnt { font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pfeat { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13.5px; }
+.pmore { margin-top: auto; font-size: 13px; }
+.cnt-h { font-size: 0.55em; font-weight: 400; color: var(--faint); font-family: var(--sans); margin-left: 6px; }
+.minimap-box { width: 100%; height: 220px; }
+
+/* 表格虚拟滚动容器与更新日志分组 */
+.twrap { max-height: 70vh; overflow: auto; border: 1px solid var(--line); }
+.tbar { display: flex; align-items: center; gap: 12px; margin: 12px 0 8px; padding: 0; }
+.tbar .t-q { flex: 1; max-width: 360px; height: 32px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 2px; font: inherit; font-size: 14px; }
+.tbar .t-cnt { font-size: 13px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.grid tr.pad td { padding: 0; border: 0; }
+.cl-game { margin-top: 24px; }
+.cl-game > h2 { font-size: 23px; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin: 0 0 12px; }
+.cl-game > h3 { font-size: 16px; margin: 16px 0 4px; }
+
+@media (max-width: 900px) {
+  #games { border-right: 0; padding-right: 0; }
+  .portal-head { flex-direction: column; }
+  .portal-mod { width: 100%; max-width: none; }
+  .other-games { grid-template-columns: 1fr; }
+}

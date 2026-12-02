@@ -1,5 +1,379 @@
 [
  {
+  "id": "v3-1.0.1",
+  "version": "1.0.1",
+  "date": "2026-11-30",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": null,
+  "to": "v1.0.1",
+  "title": {
+   "zh": "首发与 O(1) 树形路由",
+   "en": "Initial release & O(1) tree routing"
+  },
+  "summary": {
+   "zh": "覆盖《维多利亚3》13 类共 6,957 条历史介绍，兼容旧档与成就。",
+   "en": "6,957 historical descriptions across 13 categories in Victoria 3, fully save and achievement compatible."
+  }
+ },
+ {
+  "id": "v3-1.1.0",
+  "version": "1.1.0",
+  "date": "2026-12-01",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.0.2",
+  "to": "v1.1.0",
+  "title": {
+   "zh": "中英双语游戏内超链接（3,582 处）",
+   "en": "Bilingual in-game tooltip links (3,582 links)"
+  },
+  "summary": {
+   "zh": "为中英文词条新增 3,582 处游戏内悬停超链接，连通州、地区、商品、文化、宗教与建筑。",
+   "en": "Added 3,582 bilingual-verified in-game tooltip links connecting states, regions, goods, cultures, religions and buildings."
+  }
+ },
+ {
+  "id": "v3-1.1.2",
+  "version": "1.1.2",
+  "date": "2026-12-02",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.1.0",
+  "to": "v1.1.2",
+  "title": {
+   "zh": "105 条词条术语与行文精修",
+   "en": "105 entries polished for terminology and flow"
+  },
+  "summary": {
+   "zh": "对 105 条维多利亚 3 词条进行术语、数据量级与行文流畅度精修，并适配 1.15.3 界面。",
+   "en": "Polished 105 entries for historical terminology, magnitudes and narrative flow, plus Victoria 3 1.15.3 UI compatibility."
+  }
+ },
+ {
+  "id": "v3-1.2.0",
+  "version": "1.2.0",
+  "date": "2026-12-02",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.1.2",
+  "to": "v1.2.0",
+  "title": {
+   "zh": "全部 11 种官方游戏语言",
+   "en": "All 11 official game languages"
+  },
+  "summary": {
+   "zh": "补齐法、德、西、葡、波、俄、土、日、韩 9 种官方语言，覆盖全部 6,957 篇地区、州、城市、国家、公司与人物词条。",
+   "en": "Completed all 9 additional official languages across all 6,957 Victoria 3 entries."
+  }
+ },
+ {
+  "id": "v3-1.3.0",
+  "version": "1.3.0",
+  "date": "2026-12-02",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.2.0",
+  "to": "v1.3.0",
+  "title": {
+   "zh": "全 11 语种游戏内超链接（37,284 处）",
+   "en": "In-game hyperlinks across all 11 languages (37,284 links)"
+  },
+  "summary": {
+   "zh": "全部 11 种官方语言新增 37,284 处游戏内悬停超链接（中英各 4,707 处，较前版提升 158%）。",
+   "en": "Expanded interactive in-game tooltip links to all 11 official languages (37,284 links total; 4,707 each in English and Chinese, +158%)."
+  }
+ },
+ {
+  "id": "ck3-1.0.1",
+  "version": "1.0.1",
+  "date": "2026-11-30",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": null,
+  "to": "v1.0.1",
+  "title": {
+   "zh": "首发与 O(1) 性能优化",
+   "en": "Initial release & O(1) performance architecture"
+  },
+  "summary": {
+   "zh": "覆盖《十字军之王3》15 类共 12,682 条历史介绍，采用树形 O(1) 路由消除浮窗卡顿，兼容旧档与成就。",
+   "en": "12,682 historical descriptions across 15 categories in CK3, featuring O(1) tree routing for smooth tooltips and full save/achievement compatibility."
+  }
+ },
+ {
+  "id": "ck3-1.1.0",
+  "version": "1.1.0",
+  "date": "2026-12-01",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.0.2",
+  "to": "v1.1.0",
+  "title": {
+   "zh": "1,001 条核心圣地、文化与领地重写",
+   "en": "1,001 core holy sites, cultures and titles rewritten"
+  },
+  "summary": {
+   "zh": "深度重写 1,001 条核心圣地、文化、帝国、王国、公国与关键伯爵领词条，优化起源叙事并减少剧透感。",
+   "en": "Deeply rewrote 1,001 core holy sites, cultures, empires, kingdoms, duchies and key counties to enrich historical origins and reduce future-spoiler tone."
+  }
+ },
+ {
+  "id": "ck3-1.2.0",
+  "version": "1.2.0",
+  "date": "2026-12-01",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.1.0",
+  "to": "v1.2.0",
+  "title": {
+   "zh": "中英双语游戏内超链接（3,794 处）",
+   "en": "Bilingual in-game tooltip links (3,794 links)"
+  },
+  "summary": {
+   "zh": "为中英文词条新增 3,794 处游戏内悬停超链接，串联头衔、文化、宗教、家族与圣地。",
+   "en": "Added 3,794 bilingual-verified in-game tooltip links connecting titles, cultures, faiths, dynasties and holy sites."
+  }
+ },
+ {
+  "id": "ck3-1.3.0",
+  "version": "1.3.0",
+  "date": "2026-12-02",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.2.0",
+  "to": "v1.3.0",
+  "title": {
+   "zh": "全部 9 种官方游戏语言",
+   "en": "All 9 official game languages"
+  },
+  "summary": {
+   "zh": "新增法、德、西、波、俄、日、韩 7 种官方语言，覆盖全部 12,682 条领地、人物、家族、文化与圣地词条。",
+   "en": "Added French, German, Spanish, Polish, Russian, Japanese and Korean translations across all 12,682 entries."
+  }
+ },
+ {
+  "id": "ck3-1.4.0",
+  "version": "1.4.0",
+  "date": "2026-12-02",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.3.0",
+  "to": "v1.4.0",
+  "title": {
+   "zh": "全 9 语种游戏内超链接（30,728 处）",
+   "en": "In-game hyperlinks across all 9 languages (30,728 links)"
+  },
+  "summary": {
+   "zh": "全部 9 种官方语言新增 30,728 处游戏内悬停超链接（中英各 4,567 处，较前版提升 141%）。",
+   "en": "Expanded interactive in-game tooltip links to all 9 official languages (30,728 links total; 4,567 each in English and Chinese, +141%)."
+  }
+ },
+ {
+  "id": "eu4-1.3.1",
+  "version": "1.3.1",
+  "date": "2026-11-30",
+  "mod": "3833082096",
+  "repo": "eu4-province-descriptions",
+  "from": null,
+  "to": "v1.3.1",
+  "title": {
+   "zh": "全 3,272 陆地省份与 139 座奇观中英双语",
+   "en": "3,272 land provinces and 139 great projects (EN/ZH)"
+  },
+  "summary": {
+   "zh": "覆盖《欧陆风云4》全部 3,272 个陆地省份与 139 座伟大工程的中英双语历史介绍，支持 UTF-8 汉化，并完成全量质量审查修订。",
+   "en": "Bilingual English and Chinese historical descriptions for all 3,272 land provinces and 139 great projects in EU4, with UTF-8 Chinese support and quality audit revisions."
+  }
+ },
+ {
+  "id": "eu4-1.3.2",
+  "version": "1.3.2",
+  "date": "2026-12-01",
+  "mod": "3833082096",
+  "repo": "eu4-province-descriptions",
+  "from": "v1.3.1",
+  "to": "v1.3.2",
+  "title": {
+   "zh": "包体瘦身 40%",
+   "en": "40% smaller package size"
+  },
+  "summary": {
+   "zh": "优化本地化打包与结构，Mod 体积从 50.84 MB 降至 30.36 MB（-40.3%）。",
+   "en": "Optimized packaging to reduce mod size from 50.84 MB to 30.36 MB (-40.3%)."
+  }
+ },
+ {
+  "id": "expanded-1.2.5",
+  "version": "1.2.5",
+  "date": "2026-11-30",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "1.2.3",
+  "to": "v1.2.5",
+  "title": {
+   "zh": "性能架构优化与史实修订",
+   "en": "Performance optimization and factual revisions"
+  },
+  "summary": {
+   "zh": "优化大表查询结构，合入词条质量审查的史实修订。",
+   "en": "Optimized lookup performance and applied factual revisions from the quality review."
+  }
+ },
+ {
+  "id": "expanded-1.3.0",
+  "version": "1.3.0",
+  "date": "2026-12-01",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "v1.2.5",
+  "to": "v1.3.0",
+  "title": {
+   "zh": "中英双语游戏内超链接（18,874 处）",
+   "en": "Bilingual in-game tooltip links (18,874 links)"
+  },
+  "summary": {
+   "zh": "为中英文词条新增 18,874 处双语互验的游戏内悬停超链接。",
+   "en": "Added 18,874 bilingual-verified in-game tooltip links across English and Chinese entries."
+  }
+ },
+ {
+  "id": "expanded-1.4.0",
+  "version": "1.4.0",
+  "date": "2026-12-02",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "v1.3.0",
+  "to": "v1.4.0",
+  "title": {
+   "zh": "全部 11 种官方游戏语言",
+   "en": "All 11 official game languages"
+  },
+  "summary": {
+   "zh": "补齐法、德、西、葡、波、俄、土、日、韩 9 种官方语言，覆盖全部 7,075 篇国家、文化、宗教、王朝等词条。",
+   "en": "Completed all 9 additional official languages across all 7,075 entries for countries, cultures, religions, dynasties and more."
+  }
+ },
+ {
+  "id": "expanded-1.5.0",
+  "version": "1.5.0",
+  "date": "2026-12-02",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "v1.4.0",
+  "to": "v1.5.0",
+  "title": {
+   "zh": "全 11 语种游戏内超链接（78,964 处）",
+   "en": "In-game hyperlinks across all 11 languages (78,964 links)"
+  },
+  "summary": {
+   "zh": "全部 11 种官方语言新增 78,964 处游戏内悬停超链接（中英各 10,613 处，覆盖 4,688 篇词条）。",
+   "en": "Added 78,964 interactive in-game tooltip links across all 11 official languages (10,613 each in English and Chinese across 4,688 entries)."
+  }
+ },
+ {
+  "id": "characters-1.0.14",
+  "version": "1.0.14",
+  "date": "2026-11-30",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.11",
+  "to": "v1.0.14",
+  "title": {
+   "zh": "史实校订与文本精修",
+   "en": "Historical corrections and polish"
+  },
+  "summary": {
+   "zh": "合入词条质检阶段对多组历史人物生平、亲属与史实的校订。",
+   "en": "Applied biographical and factual corrections from the quality audit."
+  }
+ },
+ {
+  "id": "characters-1.1.0",
+  "version": "1.1.0",
+  "date": "2026-12-02",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.0.14",
+  "to": "v1.1.0",
+  "title": {
+   "zh": "全部 11 种官方游戏语言",
+   "en": "All 11 official game languages"
+  },
+  "summary": {
+   "zh": "新增法、德、西、葡、波、俄、土、日、韩 9 种官方语言翻译，覆盖全部 8,209 位历史人物。",
+   "en": "Added French, German, Spanish, Brazilian Portuguese, Polish, Russian, Turkish, Japanese and Korean translations across all 8,209 historical characters."
+  }
+ },
+ {
+  "id": "characters-1.2.0",
+  "version": "1.2.0",
+  "date": "2026-12-02",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.1.0",
+  "to": "v1.2.0",
+  "title": {
+   "zh": "全 11 语种游戏内超链接（22 万余处）",
+   "en": "In-game hyperlinks across all 11 languages (220,000+ links)"
+  },
+  "summary": {
+   "zh": "为全部 11 种官方语言的人物传记生成 22 万余处游戏内悬停超链接，修复 5 类误链及波兰语书名引号内链接问题。",
+   "en": "Generated over 220,000 interactive in-game tooltip links across all 11 official languages, fixing 5 false-link patterns and Polish quotation-mark links."
+  }
+ },
+ {
+  "id": "tiles-1.3.2",
+  "version": "1.3.2",
+  "date": "2026-11-30",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.3.1",
+  "to": "v1.3.2",
+  "title": {
+   "zh": "词条质量专项修订",
+   "en": "Quality review revisions"
+  },
+  "summary": {
+   "zh": "合入全系列词条质量审查的史实与行文修订，并统一仓库结构。",
+   "en": "Applied historical and editorial revisions from the cross-mod quality review."
+  }
+ },
+ {
+  "id": "tiles-1.4.0",
+  "version": "1.4.0",
+  "date": "2026-12-01",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.3.2",
+  "to": "v1.4.0",
+  "title": {
+   "zh": "中英双语游戏内超链接与来源压缩",
+   "en": "Bilingual in-game tooltip links"
+  },
+  "summary": {
+   "zh": "为中英文地块正文新增 4,598 处双语互验的游戏内悬停超链接，压缩随包来源索引以减小体积。",
+   "en": "Added 4,598 bilingual-verified in-game tooltip links across English and Chinese location descriptions, with compressed source metadata."
+  }
+ },
+ {
+  "id": "tiles-1.5.0",
+  "version": "1.5.0",
+  "date": "2026-12-02",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.4.0",
+  "to": "v1.5.0",
+  "title": {
+   "zh": "全 11 语种游戏内超链接（14.4 万处）",
+   "en": "In-game hyperlinks across all 11 languages (144,201 links)"
+  },
+  "summary": {
+   "zh": "游戏内可悬停超链接扩展至全部 11 种官方语言，共 144,201 处（中英各 19,972 处/13,414 地块），并修复跨区误链。",
+   "en": "Expanded interactive in-game tooltip links to all 11 official languages (144,201 links total; 19,972 each in English and Chinese across 13,414 tiles) and fixed cross-region false links."
+  }
+ },
+ {
   "id": "2026-11-26-ancient-cities",
   "version": "1.3.1",
   "date": "2026-11-26",

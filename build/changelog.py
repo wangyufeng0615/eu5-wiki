@@ -1,19 +1,8 @@
-"""更新日志：按 changelog/entries.json 列出的每个版本，比较发布库两个版本之间实际打包的正文，生成逐条对比。
+"""更新日志：为全部 6 款 P 社 Mod 生成逐版本正文对比 HTML 与总索引。
 
-数据来源是各模组公开发布库里的 data/（每个版本打包上传的就是它），克隆在 build/cache/release/<repo>，
-构建前先 git fetch。每条写明 repo、起止版本（标签或提交，from 为 null 表示首次发布，不做对比）、标题与简介。
-
-输出到 web/public/data/changelog/：
-  index.json            全部版本的元信息，按日期倒序（每个模组的版本号在 meta 里）
-  <id>.<lang>.html      该版本在这种语言下的逐条对比正文（第 1 页），服务器端直接嵌入页面
-  <id>.<lang>.<n>.html  第 n 页（每页 PAGE 条；人物模组 1.0.4 改了六千多条，不分页单页会有几 MB）
-对比先按段落对齐，只保留有改动的段落；对上的段落里英文按词、中文按字细比，相似度不到一半的整段显示为删去加新增。
-地块模组 1.2.0 起官方地块是“官方原文 + 补充段”，旧版没有这些条目时用官方原文作旧文，只显示补写部分。
-描述扩展模组的发布库没有按版本保存数据，改用 Steam 上每次上传的原文件：改动说明页每个版本的“下载”带着清单号，
-在 Mac mini 用 `steamcmd +download_depot 3450310 3450310 <清单号>` 取回，中英文本地化文件同步到
-build/cache/release/steam-3838927963/<版本>/（repo 写 "steam-3838927963"，from/to 写版本号）。
-本地化键还原成条目：lde_ctry_/lde_cult_/lde_dyn_ 前缀是国家、文化、王朝，其余 <编号>_desc 的类目按当前发布库 data/entries.jsonl 判定；
-官方已有描述的条目是“官方原文 + 空行 + 正文”，首次出现时同样用官方原文作旧文。
+支持：
+  - 历史 EU5 发布库缓存（build/cache/release/<repo> 与 steam-3838927963）
+  - 全部 6 个本地单仓（~/personal/paradox-mods/<repo>）最新标签
 """
 import difflib
 import glob
@@ -25,26 +14,50 @@ import subprocess
 
 import yaml
 
+from i18n import GAMES, MODS
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODS = os.path.dirname(ROOT)
-RELEASE = f"{ROOT}/build/cache/release"
-OUT = f"{ROOT}/web/public/data/changelog"
-OFFICIAL = f"{MODS}/eu5-locations/research/context/official_texts.yaml"
+MOD_ROOT = os.path.dirname(ROOT)
+RELEASE = os.path.join(ROOT, "build", "cache", "release")
+OUT = os.path.join(ROOT, "web", "public", "data", "changelog")
+OFFICIAL = os.path.join(MOD_ROOT, "eu5-location-descriptions", "context", "official_texts.yaml")
+EXPANDED_MONO = os.path.join(MOD_ROOT, "eu5-descriptions-expanded", "data", "entries.jsonl")
 PAGE = 200
 
-# 每个发布库：条目类目、数据文件、中英字段
 REPOS = {
-    "eu5-location-descriptions": {"kind": "location", "files": "data/descriptions/", "en": "english", "zh": "simp_chinese"},
-    "eu5-character-descriptions": {"kind": "character", "files": "data/bios.jsonl", "en": "en", "zh": "zh"},
+    "eu5-location-descriptions": {"game": "eu5", "kind": "location", "files": ["data/descriptions/"], "en": "english", "zh": "simp_chinese"},
+    "eu5-character-descriptions": {"game": "eu5", "kind": "character", "files": ["data/bios.jsonl"], "en": "en", "zh": "zh"},
+    "eu5-descriptions-expanded": {"game": "eu5", "kind": None, "files": ["data/entries.jsonl"], "en": "en", "zh": "zh"},
+    "eu4-province-descriptions": {"game": "eu4", "kind": "province", "files": ["data/entries.jsonl", "data/wonders.jsonl"], "en": "en", "zh": "zh"},
+    "ck3-descriptions-expanded": {"game": "ck3", "kind": None, "files": ["data/entries.jsonl"], "en": "en", "zh": "zh"},
+    "v3-descriptions-expanded": {"game": "v3", "kind": None, "files": ["data/entries.jsonl"], "en": "en", "zh": "zh"},
 }
-EXPANDED = f"{RELEASE}/eu5-descriptions-expanded/data/entries.jsonl"
 PREFIX = {"lde_ctry_": "country", "lde_cult_": "culture", "lde_dyn_": "dynasty"}
 KEY_RENAMES = {"lde_ctry_KIM_b": "lde_ctry_KIM", "lde_ctry_VEN_b": "lde_ctry_VEN"}
 YML_LINE = re.compile(r'^ ([^:\s]+):\d* "(.*)"\s*$')
 
 
-def git(repo, *args):
-    return subprocess.run(["git", "-C", f"{RELEASE}/{repo}", *args], capture_output=True, text=True, check=True).stdout
+def _git_has_ref(repo_dir, ref):
+    if not os.path.isdir(repo_dir):
+        return False
+    r = subprocess.run(["git", "-C", repo_dir, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"],
+                       capture_output=True, text=True)
+    return r.returncode == 0
+
+
+def _repo_dir_for(repo, ref):
+    # 优先从单仓找，找不到再查 build/cache/release/
+    mono = os.path.join(MOD_ROOT, repo)
+    if _git_has_ref(mono, ref):
+        return mono
+    legacy = os.path.join(RELEASE, repo)
+    if _git_has_ref(legacy, ref):
+        return legacy
+    return None
+
+
+def git(repo_dir, *args):
+    return subprocess.run(["git", "-C", repo_dir, *args], capture_output=True, text=True, check=True).stdout
 
 
 def unescape(v):
@@ -52,10 +65,10 @@ def unescape(v):
 
 
 def snapshot(repo, ref):
-    """{(类目, 编号): {"en": 正文, "zh": 正文}}"""
+    """{(kind, id): {"en": text, "zh": text}}"""
     rows = {}
     if repo.startswith("steam-"):
-        desc_kind = {r["id"]: r["kind"] for r in map(json.loads, open(EXPANDED, encoding="utf-8")) if r["kind"] not in PREFIX.values()}
+        desc_kind = {r["id"]: r["kind"] for r in map(json.loads, open(EXPANDED_MONO, encoding="utf-8")) if r["kind"] not in PREFIX.values()}
         for lang, game in (("en", "english"), ("zh", "simp_chinese")):
             for f in glob.glob(f"{RELEASE}/{repo}/{ref}/in_game/localization/{game}/**/*_l_{game}.yml", recursive=True):
                 for line in open(f, encoding="utf-8-sig"):
@@ -73,13 +86,24 @@ def snapshot(repo, ref):
                         continue
                     rows.setdefault((kind, eid), {"en": "", "zh": ""})[lang] = unescape(m.group(2))
         return rows
+
+    rdir = _repo_dir_for(repo, ref)
+    if not rdir:
+        return rows
     cfg = REPOS[repo]
-    paths = [p for p in git(repo, "ls-tree", "-r", "--name-only", ref, cfg["files"]).split() if p.endswith(".jsonl")]
-    for p in paths:
-        for line in git(repo, "show", f"{ref}:{p}").splitlines():
-            if line.strip():
+    for fspec in cfg["files"]:
+        paths = [p for p in git(rdir, "ls-tree", "-r", "--name-only", ref, fspec).split() if p.endswith(".jsonl")]
+        for p in paths:
+            for line in git(rdir, "show", f"{ref}:{p}").splitlines():
+                if not line.strip():
+                    continue
                 d = json.loads(line)
-                rows[(cfg["kind"], d["id"])] = {"en": d.get(cfg["en"]) or "", "zh": d.get(cfg["zh"]) or ""}
+                if p.endswith("wonders.jsonl"):
+                    kind, eid = "wonder", str(d.get("key") or d.get("id"))
+                else:
+                    kind = cfg["kind"] or d.get("kind")
+                    eid = str(d["id"])
+                rows[(kind, eid)] = {"en": d.get(cfg["en"]) or "", "zh": d.get(cfg["zh"]) or ""}
     return rows
 
 
@@ -88,7 +112,6 @@ def tokens(s, lang):
 
 
 def inline(a, b, lang):
-    """段内细比：英文按词、中文按字；两处改动只隔几个字时并成一处（中文少于 6 字，英文少于 6 个片段即不到 3 个词）。"""
     A, B = tokens(a, lang), tokens(b, lang)
     groups = []
     for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, A, B, autojunk=False).get_opcodes():
@@ -111,8 +134,6 @@ def inline(a, b, lang):
 
 
 def paragraphs(a, b, lang):
-    """先按段落对齐，再在对上的段落里细比；两段相似度不到一半就整段删去、整段新增，免得重写的段落碎成一地。
-    返回有改动的段落，每段是 [(类型, 文字), ...]，类型 0 不变、1 新增、-1 删去。"""
     split = lambda s: [p.strip() for p in re.split(r"\n\s*\n", s) if p.strip()]
     PA, PB = split(a), split(b)
     out = []
@@ -138,44 +159,54 @@ def paragraphs(a, b, lang):
 
 def render(paras):
     tag = {1: "ins", -1: "del"}
-    html_paras = []
-    for segs in paras:
-        body = "".join(html.escape(x, quote=False) if t == 0 else f"<{tag[t]}>{html.escape(x, quote=False)}</{tag[t]}>"
-                       for t, x in segs)
-        html_paras.append(f"<p>{body}</p>")
-    return html_paras
+    return [
+        "<p>" + "".join(
+            html.escape(x, quote=False) if t == 0 else f"<{tag[t]}>{html.escape(x, quote=False)}</{tag[t]}>"
+            for t, x in segs
+        ) + "</p>"
+        for segs in paras
+    ]
 
 
-def names():
-    idx = json.load(open(f"{ROOT}/web/public/data/index.json", encoding="utf-8"))
-    out = {"location": {r[0]: {"en": r[1], "zh": r[2]} for r in idx["locs"]},
-           "character": {r[0]: {"en": r[1], "zh": r[2]} for r in idx["chars"]}}
-    for kind, items in idx["entries"].items():
-        out[kind] = {r[0]: {"en": r[1], "zh": r[2]} for r in items}
+def load_all_names():
+    """{(game, kind, id): {"en": ..., "zh": ...}}"""
+    out = {}
+    data_dir = os.path.join(ROOT, "web", "public", "data")
+    eu5 = json.load(open(os.path.join(data_dir, "index.json"), encoding="utf-8"))
+    for r in eu5["locs"]:
+        out[("eu5", "location", r[0])] = {"en": r[1], "zh": r[2]}
+    for r in eu5["chars"]:
+        out[("eu5", "character", r[0])] = {"en": r[1], "zh": r[2]}
+    for k, rows in eu5["entries"].items():
+        for r in rows:
+            out[("eu5", k, r[0])] = {"en": r[1], "zh": r[2]}
+    for g, fn in (("eu4", "idx-eu4.json"), ("ck3", "idx-ck3.json"), ("v3", "idx-v3.json")):
+        obj = json.load(open(os.path.join(data_dir, fn), encoding="utf-8"))
+        for k, rows in obj.items():
+            for r in rows:
+                out[(g, k, r[0])] = {"en": r[1], "zh": r[2]}
     return out
 
 
 def officials():
-    """首次出现时当作旧文的官方原文：{(类目, 编号): {"en", "zh"}}"""
-    out = {("location", k): {"en": v.get("en", ""), "zh": v.get("zh-CN", "")}
-           for k, v in (yaml.safe_load(open(OFFICIAL, encoding="utf-8"))["entries"] or {}).items()}
-    if os.path.exists(EXPANDED):
-        for r in map(json.loads, open(EXPANDED, encoding="utf-8")):
+    out = {}
+    if os.path.exists(OFFICIAL):
+        for k, v in ((yaml.safe_load(open(OFFICIAL, encoding="utf-8")) or {}).get("entries") or {}).items():
+            out[("eu5", "location", k)] = {"en": v.get("en", ""), "zh": v.get("zh-CN", "")}
+    if os.path.exists(EXPANDED_MONO):
+        for line in open(EXPANDED_MONO, encoding="utf-8"):
+            r = json.loads(line)
             if r.get("official_raw"):
-                out[(r["kind"], r["id"])] = {"en": unescape(r["official_raw"].get("en", "")), "zh": unescape(r["official_raw"].get("zh", ""))}
+                out[("eu5", r["kind"], r["id"])] = {
+                    "en": unescape(r["official_raw"].get("en", "")),
+                    "zh": unescape(r["official_raw"].get("zh", "")),
+                }
     return out
 
 
-KIND_ORDER = ["location", "character", "country", "culture", "dynasty", "culture_group", "language", "language_family",
-              "religion", "religion_group", "religious_school", "religious_aspect", "god", "holy_site", "chivalric_order"]
-
-
 def main():
-    entries = json.load(open(f"{ROOT}/changelog/entries.json", encoding="utf-8"))
-    for repo in {e["repo"] for e in entries} | {"eu5-descriptions-expanded"}:
-        if not repo.startswith("steam-") and os.path.isdir(f"{RELEASE}/{repo}"):
-            git(repo, "fetch", "-q", "--force", "--tags", "origin")  # --force：发布库改写过历史时标签会被强制更新
-    NAMES = names()
+    entries = json.load(open(os.path.join(ROOT, "changelog", "entries.json"), encoding="utf-8"))
+    NAMES = load_all_names()
     official = officials()
     os.makedirs(OUT, exist_ok=True)
     for f in glob.glob(f"{OUT}/*"):
@@ -183,21 +214,25 @@ def main():
     cache = {}
     index = []
     for e in entries:
+        game = MODS[e["mod"]]["game"]
+        prefix = GAMES[game]["prefix"]
+        kind_order = GAMES[game]["kinds"]
         counts = {"zh": 0, "en": 0}
         bodies = {"zh": [], "en": []}
-        if e["from"]:
+        if e.get("from"):
             for ref in (e["from"], e["to"]):
                 if (e["repo"], ref) not in cache:
                     cache[(e["repo"], ref)] = snapshot(e["repo"], ref)
             old, new = cache[(e["repo"], e["from"])], cache[(e["repo"], e["to"])]
             rows = []
             for (kind, i), n in new.items():
-                o = old.get((kind, i)) or official.get((kind, i)) or {"en": "", "zh": ""}
-                nm = NAMES.get(kind, {}).get(i)
-                rows.append((KIND_ORDER.index(kind), (nm["en"] if nm else i).lower(), kind, i, nm, o, n))
+                o = old.get((kind, i)) or official.get((game, kind, i)) or {"en": "", "zh": ""}
+                nm = NAMES.get((game, kind, i))
+                ko = kind_order.index(kind) if kind in kind_order else 99
+                rows.append((ko, (nm["en"] if nm else i).lower(), kind, i, nm, o, n))
             rows.sort()
             for _, _, kind, i, nm, o, n in rows:
-                anchor = i if kind in ("location", "character") else f"{kind}-{i}"
+                anchor = i if (game == "eu5" and kind in ("location", "character")) else f"{kind}-{i}"
                 for lang in ("zh", "en"):
                     if o[lang] == n[lang]:
                         continue
@@ -205,9 +240,11 @@ def main():
                     if not paras:
                         continue
                     label = html.escape((nm or {}).get(lang) or (nm or {}).get("en") or i, quote=False)
-                    title = f'<a href="/{lang}/{kind}/{html.escape(i)}">{label}</a>' if nm else label
-                    bodies[lang].append(f'<section class="cl-item" id="{html.escape(anchor)}"><h2>{title}'
-                                        f'<a class="cl-anchor" href="#{html.escape(anchor)}" aria-label="#">#</a></h2>{"".join(paras)}</section>')
+                    title = f'<a href="/{lang}/{prefix}{kind}/{html.escape(i)}">{label}</a>' if nm else label
+                    bodies[lang].append(
+                        f'<section class="cl-item" id="{html.escape(anchor)}"><h2>{title}'
+                        f'<a class="cl-anchor" href="#{html.escape(anchor)}" aria-label="#">#</a></h2>{"".join(paras)}</section>'
+                    )
                     counts[lang] += 1
         pages = {}
         for lang in ("zh", "en"):
@@ -215,16 +252,17 @@ def main():
             pages[lang] = len(chunks)
             for n, chunk in enumerate(chunks, 1):
                 name = f"{e['id']}.{lang}.html" if n == 1 else f"{e['id']}.{lang}.{n}.html"
-                with open(f"{OUT}/{name}", "w", encoding="utf-8") as fh:
+                with open(os.path.join(OUT, name), "w", encoding="utf-8") as fh:
                     fh.write("".join(chunk))
         meta = {k: e[k] for k in ("id", "version", "date", "mod", "title", "summary")}
+        meta["game"] = game
         meta["count"] = counts
         meta["pages"] = pages
         index.append(meta)
     index.sort(key=lambda m: (m["date"], tuple(int(x) for x in m["version"].split("."))), reverse=True)
-    with open(f"{OUT}/index.json", "w", encoding="utf-8") as fh:
+    with open(os.path.join(OUT, "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, ensure_ascii=False, separators=(",", ":"))
-    print({m["id"]: m["count"] for m in index})
+    print(f"[Changelog] Done: {len(index)} releases across {len({m['mod'] for m in index})} mods")
 
 
 if __name__ == "__main__":

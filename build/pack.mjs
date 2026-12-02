@@ -103,7 +103,6 @@ async function encodeTiles() {
     const span = 2 ** z
     for (let x = 0; x < span; x++) {
       const dir = `${DATA}/tiles/${z}/${x}`
-      fs.mkdirSync(dir, { recursive: true })
       for (let y = 0; y < span; y++) {
         const layers = {}
         for (const [name, index] of indexes[z]) {
@@ -111,7 +110,10 @@ async function encodeTiles() {
           const tile = index.getTile(z, x, y)
           if (tile?.features.length) layers[name] = tile
         }
+        if (!Object.keys(layers).length) continue
         const bin = pack(layers)
+        if (!bin.byteLength) continue
+        fs.mkdirSync(dir, { recursive: true })
         fs.writeFileSync(`${dir}/${y}.pbf`, bin)
         size += bin.byteLength
         count++

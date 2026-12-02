@@ -1,13 +1,13 @@
 // vite build 之后的收尾：
-//  1. 数据目录按内容哈希放进 /data/<id>/，文件可永久缓存，换数据自动换地址
-//  2. index.html 改名 shell.html（根路径交给 Worker 做语言协商）
-//  3. 写 _headers（静态文件的缓存与安全响应头）
-//  4. 写 worker/build-info.js（数据路径、分片数、各类条目数）
-//  5. 首屏的大数据文件预压成 brotli（最高档）和 gzip，删掉原文件，由 Worker 带 Content-Encoding 返回。
-//     Cloudflare 自动压缩只用低档 brotli，且不压缩二进制文件；预压能再省约三成
+//  1. 数据目录按内容哈希放进 /data/<id>/，文件可永久缓存
+//  2. index.html 改名 shell.html
+//  3. 写 _headers
+//  4. 写 worker/build-info.js（数据路径、分片配置、四作统计与内联地图首屏）
+//  5. 大 JSON 文件（idx-*, search/*, names/*, labels）预压成 .br + .gz；
+//     矢量瓦片仅保留最高档 .br（省去数千文件，Cloudflare 自动为不支持 br 的客户端解压）
 //  6. 检查 Workers 静态资源限制：文件数 ≤ 20000，单文件 ≤ 25 MiB
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, renameSync, mkdirSync, writeFileSync, statSync, unlinkSync } from 'node:fs'
+import { readdirSync, readFileSync, renameSync, mkdirSync, writeFileSync, statSync, unlinkSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, gzipSync, constants } from 'node:zlib'
 import { buildSync } from 'esbuild'
@@ -20,6 +20,7 @@ const files = walk(dataDir).sort()
 const h = createHash('sha1')
 for (const f of files) { h.update(f.slice(dataDir.length)); h.update(readFileSync(f)) }
 const dataId = h.copy().digest('hex').slice(0, 10)
+
 const template = readFileSync(join(DIST, 'index.html'), 'utf8')
 const app = template.match(/<script type="module"[^>]* src="(\/assets\/[^"<>]+)"[^>]*><\/script>/)
 const sheet = template.match(/<link rel="stylesheet"[^>]* href="(\/assets\/[^"<>]+)"[^>]*>/)
@@ -30,6 +31,7 @@ const startup = buildSync({
   bundle: true, write: false, minify: true, format: 'iife', target: 'es2020',
 }).outputFiles[0].text.trim()
 if (/<\/script/i.test(startup) || /<\/style/i.test(css)) throw new Error('Unsafe inline map asset')
+
 const assetFiles = readdirSync(join(DIST, 'assets'))
 const preloads = assetFiles.filter((f) => /^(map|maplibre)-.*\.js$/.test(f)).sort().map((f) => `/assets/${f}`)
 const mapCss = assetFiles.find((f) => /^maplibre-.*\.css$/.test(f))
@@ -38,7 +40,7 @@ const map = {
   integrity: createHash('sha256').update(startup).digest('base64'),
   image: readFileSync(join(dataDir, 'overview.webp')).toString('base64'),
 }
-// 外壳页面引用了带哈希的脚本和样式，一并算进构建号：前端改了也会让 Worker 缓存失效
+
 h.update(template).update(startup).update(readFileSync(new URL('../worker/index.js', import.meta.url)))
 const id = h.digest('hex').slice(0, 10)
 const tmp = join(DIST, `data-${dataId}`)
@@ -47,6 +49,9 @@ mkdirSync(dataDir)
 const dataPath = join(dataDir, dataId)
 renameSync(tmp, dataPath)
 renameSync(join(DIST, 'index.html'), join(DIST, 'shell.html'))
+
+// 不再需要留在 dist 的构建期原始大文件 index.json（前端已改读 idx-map.json + idx-rest.json）
+if (existsSync(join(dataPath, 'index.json'))) unlinkSync(join(dataPath, 'index.json'))
 
 const CSP = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self' blob:; child-src blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
 writeFileSync(join(DIST, '_headers'), `/*
@@ -73,44 +78,84 @@ writeFileSync(join(DIST, '_headers'), `/*
   Cache-Control: no-cache
 `)
 
-const shards = JSON.parse(readFileSync(join(dataPath, 'p', 'shards.json'), 'utf8'))
-const kinds = JSON.parse(readFileSync(join(dataPath, 'index.json'), 'utf8')).kinds
+const manifest = JSON.parse(readFileSync(join(dataPath, 'manifest.json'), 'utf8'))
 
-const PACK = ['idx-map.json', 'idx-rest.json', 'index.json', 'search.json', 'labels.json']
-function packAbsFile(f, quality) {
+function packAbsFile(f, quality, brOnly = false) {
   const raw = readFileSync(f)
   if (!raw.length) return [0, 0]
   const br = brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
   writeFileSync(`${f}.br`, br)
-  writeFileSync(`${f}.gz`, gzipSync(raw, { level: 9 }))
+  if (!brOnly) writeFileSync(`${f}.gz`, gzipSync(raw, { level: 9 }))
   unlinkSync(f)
   return [raw.length, br.length]
 }
-const packFile = (name, quality) => packAbsFile(join(dataPath, name), quality)
+
+const PACK = ['idx-map.json', 'idx-rest.json', 'idx-eu4.json', 'idx-ck3.json', 'idx-v3.json', 'labels.json']
 for (const name of PACK) {
-  const [raw, br] = packFile(name, 11)
+  const full = join(dataPath, name)
+  if (!existsSync(full)) continue
+  const [raw, br] = packAbsFile(full, 11, false)
   console.log(`  ${name} ${(raw / 1e6).toFixed(2)} MB -> br ${(br / 1e6).toFixed(2)} MB`)
 }
-for (const f of files) {
-  const name = f.slice(dataDir.length + 1)
-  if (name.startsWith('tiles/') && name.endsWith('.pbf')) {
-    const z = Number(name.split('/')[1])
-    packFile(name, z <= 3 ? 11 : 7)
+
+// 预压跨游戏检索索引（search/*.json）与非中英译名表（names/**/*.json）
+let sRaw = 0, sBr = 0, sCnt = 0
+for (const f of walk(dataPath)) {
+  const rel = f.slice(dataPath.length + 1)
+  if ((rel.startsWith('search/') || rel.startsWith('names/')) && rel.endsWith('.json')) {
+    const [r, b] = packAbsFile(f, 9, true)
+    sRaw += r; sBr += b; sCnt++
   }
 }
+console.log(`  search+names (${sCnt} files) ${(sRaw / 1e6).toFixed(2)} MB -> br ${(sBr / 1e6).toFixed(2)} MB`)
+
+// 预压矢量瓦片（仅保留 .gz，兼容所有浏览器与 Worker DecompressionStream('gzip')，并省去一半文件数）
+let tRaw = 0, tGz = 0, tCnt = 0
+for (const f of walk(dataPath)) {
+  const rel = f.slice(dataPath.length + 1)
+  if (rel.startsWith('tiles/') && rel.endsWith('.pbf')) {
+    const raw = readFileSync(f)
+    if (raw.length) {
+      const gz = gzipSync(raw, { level: 9 })
+      writeFileSync(`${f}.gz`, gz)
+      tRaw += raw.length; tGz += gz.length; tCnt++
+    }
+    unlinkSync(f)
+  }
+}
+console.log(`  tiles (${tCnt} files, gz-only) ${(tRaw / 1e6).toFixed(2)} MB -> gz ${(tGz / 1e6).toFixed(2)} MB`)
+
 const glyphFiles = walk(join(DIST, 'glyphs')).filter((f) => f.endsWith('.pbf'))
 let gRaw = 0, gBr = 0
 for (const f of glyphFiles) {
-  const [r, b] = packAbsFile(f, 11)
+  const [r, b] = packAbsFile(f, 11, true)
   gRaw += r; gBr += b
 }
-console.log(`  glyphs (${glyphFiles.length} files) ${(gRaw / 1e6).toFixed(2)} MB -> br ${(gBr / 1e6).toFixed(2)} MB`)
+console.log(`  glyphs (${glyphFiles.length} files, br-only) ${(gRaw / 1e6).toFixed(2)} MB -> br ${(gBr / 1e6).toFixed(2)} MB`)
 
-writeFileSync(new URL('../worker/build-info.js', import.meta.url),
-  `// 由 scripts/finalize.mjs 生成，勿手改\nexport const BUILD = ${JSON.stringify({ id, data: `/data/${dataId}`, shards, kinds, packed: PACK, map }, null, 2)}\n`)
+// 同时把 .indexnow-key 写入 dist/<key>.txt（若存在）
+const keyPath = new URL('../.indexnow-key', import.meta.url).pathname
+if (existsSync(keyPath)) {
+  const k = readFileSync(keyPath, 'utf8').trim()
+  if (/^[0-9a-f]{32}$/i.test(k)) writeFileSync(join(DIST, `${k}.txt`), k)
+}
+
+writeFileSync(
+  new URL('../worker/build-info.js', import.meta.url),
+  `// 由 scripts/finalize.mjs 生成，勿手改\nexport const BUILD = ${JSON.stringify({
+    id, data: `/data/${dataId}`,
+    games: manifest.games,
+    total: manifest.total,
+    metaShards: manifest.metaShards,
+    txShards: manifest.txShards,
+    kinds: manifest.games.eu5.counts,
+    packed: PACK,
+    map,
+  }, null, 2)}\n`,
+)
 
 const all = walk(DIST)
 const big = all.map((f) => [f, statSync(f).size]).sort((a, b) => b[1] - a[1])
-console.log(`build ${id}: ${all.length} files, largest ${big[0][0].slice(DIST.length)} ${(big[0][1] / 1048576).toFixed(1)} MiB`)
-if (all.length > 20000) throw new Error('超过 Workers 静态资源 20000 个文件上限')
-if (big[0][1] > 25 * 1048576) throw new Error('有文件超过 25 MiB')
+console.log(`build ${id}: ${all.length} files, largest ${big[0][0].slice(DIST.length)} ${(big[0][1] / 1048576).toFixed(2)} MiB`)
+if (all.length > 20000) throw new Error(`超过 Workers 静态资源 20000 个文件上限 (${all.length})`)
+if (big[0][1] > 25 * 1048576) throw new Error(`有文件超过 25 MiB (${big[0][0]})`)

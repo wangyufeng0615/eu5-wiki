@@ -1,359 +1,263 @@
-"""给 Worker 服务器端渲染准备的数据，以及站点地图、robots.txt、llms.txt。
+"""生成各游戏各语种的 SSR 可索引列表 HTML（list/）、站点地图（sitemaps/）、robots.txt 与 llms.txt。
 
-输入：web/public/data/index.json、t/<kind>/*.json（build_data.py 生成）、community.json
-输出：
-  web/public/data/p/<kind>/<nnn>.json  每个条目渲染页面所需的全部字段（名字、正文、来源、面包屑、信息框、相关链接），
-                                       按 FNV 哈希分片，单片控制在 ~150 KB，Worker 一次请求只解析一片
-  web/public/sitemap.xml 与 web/public/sitemaps/*.xml   中英两套 URL，带 hreflang 互指
-  web/public/robots.txt、web/public/llms.txt
+注意：正文和元数据分片（m/ 与 tx/）已由 build_data.py 直接统一生成，此处不再重复拷贝。
 """
 import json
 import os
-from html import escape as esc
+import shutil
 from collections import defaultdict
+from html import escape as esc
+
+from i18n import GAME_LANGS, GAMES, LANG_CODES, MODS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PUB = f"{ROOT}/web/public"
-DATA = f"{PUB}/data"
+PUB = os.path.join(ROOT, "web", "public")
+DATA = os.path.join(PUB, "data")
 SITE = "https://eu5.wangyufeng.org"
-TARGET_SHARD_KB = 150
-
-KIND_LABEL = {
-    "location": ("地块", "Location"), "character": ("人物", "Character"), "country": ("国家", "Country"),
-    "dynasty": ("王朝", "Dynasty"), "culture": ("文化", "Culture"), "culture_group": ("文化组", "Culture group"),
-    "language": ("语言", "Language"), "language_family": ("语族", "Language family"), "religion": ("宗教", "Religion"),
-    "religion_group": ("宗教组", "Religion group"), "religious_school": ("教派学派", "Religious school"),
-    "religious_aspect": ("宗教教义", "Religious aspect"), "god": ("神祇", "God"), "holy_site": ("圣地", "Holy site"),
-    "chivalric_order": ("骑士团", "Chivalric order"),
-}
-F = {  # 信息框字段名
-    "category": ("类型", "Type"), "owner": ("1337 年归属", "Owner in 1337"), "culture": ("文化", "Culture"),
-    "religion": ("宗教", "Religion"), "life": ("生卒", "Life"), "country": ("国家", "Country"),
-    "birth": ("出生地", "Birthplace"), "dynasty": ("王朝", "Dynasty"), "capital": ("首都", "Capital"),
-    "overlord": ("宗主", "Overlord"), "group": ("所属", "Group"), "language": ("语言", "Language"),
-    "location": ("位置", "Location"), "type": ("类型", "Type"), "home": ("发源地", "Home"),
-    "count": ("1337 年地块数", "Locations in 1337"), "wikidata": ("Wikidata", "Wikidata"),
-}
-CATEGORY = {"ownable_land": ("陆地", "Land"), "sea": ("海域", "Sea"), "lake": ("湖泊", "Lake"),
-            "impassable_land": ("无法通行", "Impassable"), "non_ownable_land": ("荒地", "Wasteland")}
-REL = {"characters": ("人物", "Characters"), "members": ("成员", "Members"), "capital_of": ("以此为首都的国家", "Capital of"),
-       "holy_here": ("这里的圣地", "Holy sites here"), "countries": ("国家", "Countries"),
-       "owned": ("1337 年领有的地块", "Locations held in 1337")}
-MOD = {"location": 3830305546, "character": 3833397845}
-MOD_DEFAULT = 3838927963
+SITEMAP_CHUNK = 15000
 
 
-def fnv(s):
-    h = 0x811C9DC5
-    for b in s.encode():
-        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
-    return h
+def write_text(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(content)
 
 
-def pair(en, zh):
-    return {"en": en or zh or "", "zh": zh or en or ""}
-
-
-def split_pair(s):
-    if not s:
-        return None
-    a, _, b = s.partition(" / ")
-    return pair(a.strip(), (b or a).strip())
+def render_list_links(items, game_prefix, lang):
+    """items: list of (id, primary_name, alt_name)"""
+    parts = ['<ul class="cols">']
+    for eid, pri, alt in items:
+        alt_html = f' <span class="alt">{esc(alt)}</span>' if alt and alt != pri else ""
+        parts.append(f'<li><a href="/{lang}/{game_prefix}{eid}">{esc(pri)}</a>{alt_html}</li>')
+    parts.append("</ul>")
+    return "".join(parts)
 
 
 def main():
-    idx = json.load(open(f"{DATA}/index.json", encoding="utf-8"))
-    comm = json.load(open(f"{DATA}/community.json", encoding="utf-8"))
-    T = idx["tables"]
-    names = {k: {r[0]: pair(r[1], r[2]) for r in rows} for k, rows in idx["entries"].items()}
-    facts = {k: {r[0]: r[3] or {} for r in rows} for k, rows in idx["entries"].items()}
-    names["location"] = {l[0]: pair(l[1], l[2]) for l in idx["locs"]}
-    names["character"] = {c[0]: pair(c[1], c[2]) for c in idx["chars"]}
-    loc_by_id = {l[0]: l for l in idx["locs"]}
-    chars_by_tag = defaultdict(list)
-    for c in idx["chars"]:
-        if c[3]:
-            chars_by_tag[c[3]].append(c)
-    count_owner = defaultdict(int)
-    for l in idx["locs"]:
-        if l[6] >= 0:
-            count_owner[T["owner"][l[6]][0]] += 1
-    credits = defaultdict(list)
-    for who in comm:
-        for it in who["items"]:
-            for k, i in it["entries"]:
-                credits[(k, i)].append({"name": who["name"], "url": who["url"], "platform": who["platform"],
-                                        "version": it["version"], "text": pair(it["en"], it["zh"])})
+    manifest = json.load(open(os.path.join(DATA, "manifest.json"), encoding="utf-8"))
+    eu5_idx = json.load(open(os.path.join(DATA, "index.json"), encoding="utf-8"))
+    eu4_idx = json.load(open(os.path.join(DATA, "idx-eu4.json"), encoding="utf-8"))
+    ck3_idx = json.load(open(os.path.join(DATA, "idx-ck3.json"), encoding="utf-8"))
+    v3_idx = json.load(open(os.path.join(DATA, "idx-v3.json"), encoding="utf-8"))
 
-    def ref(kind, i, fallback=None):
-        """信息框里的链接值：[显示名, 路径]；目标条目不存在时只给名字。"""
-        if not i:
-            return None
-        n = names.get(kind, {}).get(i)
-        if n:
-            return [n, f"{kind}/{i}"]
-        return [fallback, None] if fallback else None
-
-    tshards = idx.get("tshards", {})
-
-    def text_shard(kind, i):
-        return f"{DATA}/t/{kind}/{fnv(i) % tshards.get(kind, 64):02d}.json"
-
-    shard_cache = {}
-
-    def body(kind, i):
-        p = text_shard(kind, i)
-        if p not in shard_cache:
-            shard_cache[p] = json.load(open(p, encoding="utf-8"))
-        return shard_cache[p].get(i)
-
-    pages = defaultdict(dict)  # kind -> id -> page
-
-    def add(kind, i, b, name, rows, crumbs=None, rel=None, extra=None):
-        rows = [[F[k], v] for k, v in rows if v]
-        page = {
-            "n": name, "t": b.get("texts") or {}, "s": b.get("sources") or [], "f": rows,
-            "c": crumbs, "r": rel or [], "m": MOD.get(kind, MOD_DEFAULT),
-        }
-        if credits.get((kind, i)):
-            page["cr"] = credits[(kind, i)]
-        if extra:
-            page.update(extra)
-        pages[kind][i] = page
-
-    # 同一省份（where 末级）的地块互相链接；国家页列出 1337 年领有的地块。两者让每个地块都能从首页沿链接走到
-    by_where = defaultdict(list)
-    owned_by = defaultdict(list)
-    for l in idx["locs"]:
-        by_where[l[13]].append(l[0])
-        if l[6] >= 0:
-            owned_by[T["owner"][l[6]][0]].append(l[0])
-
-    # 地块
-    for l in idx["locs"]:
-        b = body("location", l[0])
-        if not b:
-            continue
-        w = T["where"][l[13]]
-        crumbs = pair(w[0], w[1])
-        crumbs = {"en": crumbs["en"].split(" / "), "zh": crumbs["zh"].split(" / ")}
-        owner = T["owner"][l[6]] if l[6] >= 0 else None
-        cul = T["culture"][l[7]][0] if l[7] >= 0 else None
-        rel_ = T["religion"][l[8]][0] if l[8] >= 0 else None
-        cat = T["category"][l[3]]
-        rows = [
-            ("category", [pair(*CATEGORY[cat][::-1]), None] if cat in CATEGORY else None),
-            ("owner", ref("country", owner[0], pair(owner[1], owner[2])) if owner else None),
-            ("culture", ref("culture", cul)), ("religion", ref("religion", rel_)),
-        ]
-        rel = []
-        caps = [ref("country", c) for c in idx["capitals"].get(l[0], [])]
-        holy = [ref("holy_site", h) for h in idx["holyAt"].get(l[0], [])]
-        if any(caps):
-            rel.append([REL["capital_of"], [c for c in caps if c]])
-        if any(holy):
-            rel.append([REL["holy_here"], [h for h in holy if h]])
-        sib = [ref("location", s) for s in by_where[l[13]] if s != l[0]]
-        if any(sib):
-            prov = {"en": crumbs["en"][-1], "zh": crumbs["zh"][-1]}
-            rel.append([(f"{prov['zh']}的其他地块", f"Other locations in {prov['en']}"), [s for s in sib if s]])
-        add("location", l[0], b, pair(l[1], l[2]), rows, crumbs, rel, {"geo": [l[5], l[4]]})
-
-    # 人物
-    for c in idx["chars"]:
-        b = body("character", c[0])
-        if not b:
-            continue
-        g = b.get("game") or {}
-        tag = (g.get("country") or "").split(" ")[0] or None
-        rows = [
-            ("life", [pair(b.get("life") or "", b.get("life") or ""), None] if b.get("life") else None),
-            ("country", ref("country", tag)),
-            ("birth", ref("location", b.get("birth")) or ([split_pair(g["birth_place"]), None] if g.get("birth_place") else None)),
-            ("dynasty", [split_pair(g["dynasty"]), None] if g.get("dynasty") else None),
-            ("culture", [split_pair(g["culture"]), None] if g.get("culture") else None),
-            ("religion", [split_pair(g["religion"]), None] if g.get("religion") else None),
-            ("wikidata", [pair(b["wikidata"], b["wikidata"]), f"https://www.wikidata.org/wiki/{b['wikidata']}"] if b.get("wikidata") else None),
-        ]
-        add("character", c[0], b, b["name"], rows, extra={"life": b.get("life"), "wd": b.get("wikidata")})
-
-    # 描述扩展的各类词条
-    by_en = {k: {v["en"]: i for i, v in names.get(k, {}).items()} for k in ("language", "culture_group")}
-    rg_members = defaultdict(list)
-    for r, gid in idx["religion_group"].items():
-        if gid:
-            rg_members[gid].append(r)
-    cg_members = defaultdict(list)
-    for cid, gname in idx["culture_group"].items():
-        if gname:
-            cg_members[gname].append(cid)
-    for kind, rows_ in idx["entries"].items():
-        for r in rows_:
-            i = r[0]
-            b = body(kind, i)
-            if not b:
+    # 加载非中英语种译名表
+    names_cache = {}
+    for g in ("eu5", "ck3", "v3"):
+        for lang in GAME_LANGS[g]:
+            if lang in ("en", "zh"):
                 continue
-            g = b.get("game") or {}
-            gid = lambda o: (o or {}).get("id")
-            rows, rel = [], []
-            if kind == "country":
-                ov = (g.get("overlord") or "").split(" ")[0] or None
-                rows = [("count", [pair(str(count_owner[i]), str(count_owner[i])), None] if count_owner.get(i) else None),
-                        ("capital", ref("location", gid(g.get("capital")))), ("culture", ref("culture", gid(g.get("culture")))),
-                        ("religion", ref("religion", gid(g.get("religion")))), ("overlord", ref("country", ov))]
-                ch = [ref("character", c[0]) for c in chars_by_tag.get(i, [])]
-                if ch:
-                    rel.append([REL["characters"], ch])
-                owned = sorted((x for x in (ref("location", o) for o in owned_by.get(i, [])) if x), key=lambda x: x[0]["en"].casefold())
-                if owned:
-                    rel.append([REL["owned"], owned])
-            elif kind == "culture":
-                lang = (g.get("language") or {}).get("en")
-                grp = (g.get("culture_groups") or [None])[0]
-                rows = [("language", ref("language", by_en["language"].get(lang), pair(lang, (g.get("language") or {}).get("zh"))) if lang else None),
-                        ("group", ref("culture_group", by_en["culture_group"].get(grp), pair(grp, grp)) if grp else None)]
-            elif kind == "religion":
-                rows = [("group", ref("religion_group", gid(g.get("group"))))]
-            elif kind == "religion_group":
-                rel.append([REL["members"], [x for x in (ref("religion", m) for m in rg_members.get(i, [])) if x]])
-            elif kind == "culture_group":
-                rel.append([REL["members"], [x for x in (ref("culture", m) for m in cg_members.get(b["name"]["en"], [])) if x]])
-            elif kind == "dynasty":
-                rows = [("home", ref("location", gid(g.get("home"))))]
-                cs = [ref("country", c.split(" ")[0]) for c in g.get("countries") or []]
-                if any(cs):
-                    rel.append([REL["countries"], [c for c in cs if c]])
-            elif kind == "holy_site":
-                rows = [("location", ref("location", gid(g.get("location")))), ("type", [pair(g["type"], g["type"]), None] if g.get("type") else None),
-                        ("religion", ref("religion", gid((g.get("religions") or [{}])[0])))]
-            elif kind in ("god", "religious_aspect", "religious_school"):
-                rels = [gid(g.get("religion"))] if g.get("religion") else [gid(x) for x in g.get("religions") or []]
-                rows = [("religion", ref("religion", rels[0]) if rels else None)]
-            add(kind, i, b, names[kind][i], rows, rel=[x for x in rel if x[1]])
+            p = os.path.join(DATA, "names", g, f"{lang}.json")
+            if os.path.exists(p):
+                names_cache[(g, lang)] = json.load(open(p, encoding="utf-8"))
 
-    # 写分片：每类按体积决定片数（2 的幂），Worker 用同样的 FNV 取模定位
-    shards_meta = {}
-    for kind, items in pages.items():
-        total = sum(len(json.dumps(v, ensure_ascii=False)) for v in items.values()) / 1024
-        n = 1
-        while total / n > TARGET_SHARD_KB:
-            n *= 2
-        shards_meta[kind] = n
-        groups = defaultdict(dict)
-        for i, v in items.items():
-            groups[fnv(i) % n][i] = v
-        os.makedirs(f"{DATA}/p/{kind}", exist_ok=True)
-        for f in os.listdir(f"{DATA}/p/{kind}"):
-            os.remove(f"{DATA}/p/{kind}/{f}")
-        for s, items_ in groups.items():
-            with open(f"{DATA}/p/{kind}/{s:03d}.json", "w", encoding="utf-8") as fh:
-                json.dump(items_, fh, ensure_ascii=False, separators=(",", ":"))
-    with open(f"{DATA}/p/shards.json", "w") as fh:
-        json.dump(shards_meta, fh)
+    def pick_name(game, kind, eid, en, zh, lang):
+        if lang == "zh":
+            return zh or en or eid, en if en != zh else ""
+        if lang == "en":
+            return en or zh or eid, zh if zh != en else ""
+        loc = (names_cache.get((game, lang), {}).get(kind) or {}).get(eid)
+        pri = loc or en or zh or eid
+        return pri, en if en != pri else ""
 
-    # 条目索引页的服务器端正文（Worker 原样插入页面）：除地块外列出该类全部条目；
-    # 地块有两万多个，按省份列出，每省链接一个地块，其余靠地块页的“同省地块”互链
-    os.makedirs(f"{DATA}/p/list", exist_ok=True)
-    for f in os.listdir(f"{DATA}/p/list"):
-        os.remove(f"{DATA}/p/list/{f}")
-    for kind, items in pages.items():
-        for lang in ("zh", "en"):
-            alt = "en" if lang == "zh" else "zh"
-            if kind == "location":
-                groups = defaultdict(list)
-                for w, ids in sorted(by_where.items(), key=lambda kv: T["where"][kv[0]][0]):
-                    ids = [i for i in ids if i in items]
-                    if not ids:
-                        continue
-                    path = T["where"][w][0 if lang == "en" else 1].split(" / ")
-                    first = sorted(ids, key=lambda i: items[i]["n"]["en"].casefold())[0]
-                    more = len(ids) - 1
-                    groups[" · ".join(dict.fromkeys(path[:3]))].append(
-                        f'<li>{esc(path[-1])}{"：" if lang == "zh" else ": "}<a href="/{lang}/location/{first}">{esc(items[first]["n"][lang])}</a>'
-                        + (f' <span class="more">{"及另外" if lang == "zh" else "and"} {more}{" 个" if lang == "zh" else " more"}</span>' if more else "") + "</li>")
-                body_ = "".join(f"<h2>{esc(g)}</h2><ul class=\"cols\">{''.join(lis)}</ul>" for g, lis in groups.items())
+    list_root = os.path.join(DATA, "list")
+    shutil.rmtree(list_root, ignore_errors=True)
+    os.makedirs(list_root, exist_ok=True)
+
+    # 收集每个 (game, kind) 的所有 ID（供站点地图使用）
+    all_ids = defaultdict(list)
+    list_files = 0
+
+    # ---------- 1. EU5 list HTMLs ----------
+    T = eu5_idx["tables"]
+    by_where = defaultdict(list)
+    for l in eu5_idx["locs"]:
+        by_where[l[13]].append(l)
+        all_ids[("eu5", "location")].append(l[0])
+
+    # EU5 location：按省份每省列一个代表条目（其余由地块页同省互链），避免单页 HTML 过大
+    for lang in GAME_LANGS["eu5"]:
+        groups = defaultdict(list)
+        for wi, ls in by_where.items():
+            w = T["where"][wi]
+            parts = (w[1] if lang == "zh" else w[0]).split(" / ")
+            cont = parts[0] if parts else ""
+            prov = parts[-1] if parts else ""
+            ls_sorted = sorted(ls, key=lambda r: pick_name("eu5", "location", r[0], r[1], r[2], lang)[0].casefold())
+            first = ls_sorted[0]
+            pri, _ = pick_name("eu5", "location", first[0], first[1], first[2], lang)
+            groups[cont].append((prov, first[0], pri, len(ls_sorted)))
+        secs = []
+        for cont in sorted(groups):
+            rows = sorted(groups[cont], key=lambda x: x[0].casefold())
+            lis = "".join(
+                f'<li><a href="/{lang}/location/{esc(lid)}">{esc(prov or pri)}</a>'
+                + (f' <span class="more">({cnt})</span>' if cnt > 1 else "")
+                + "</li>"
+                for prov, lid, pri, cnt in rows
+            )
+            secs.append(f'<section class="hub-g"><h2>{esc(cont)}</h2><ul class="cols">{lis}</ul></section>')
+        write_text(os.path.join(list_root, "eu5", f"location.{lang}.html"), "".join(secs))
+        list_files += 1
+
+    # EU5 character + 13 expanded kinds
+    all_ids[("eu5", "character")] = [c[0] for c in eu5_idx["chars"]]
+    for kind, rows in eu5_idx["entries"].items():
+        all_ids[("eu5", kind)] = [r[0] for r in rows]
+
+    for kind in GAMES["eu5"]["kinds"]:
+        if kind == "location":
+            continue
+        raw_rows = eu5_idx["chars"] if kind == "character" else eu5_idx["entries"].get(kind, [])
+        for lang in GAME_LANGS["eu5"]:
+            items = []
+            for r in raw_rows:
+                pri, alt = pick_name("eu5", kind, r[0], r[1], r[2], lang)
+                items.append((f"{kind}/{r[0]}", pri, alt))
+            items.sort(key=lambda x: x[1].casefold())
+            write_text(os.path.join(list_root, "eu5", f"{kind}.{lang}.html"), render_list_links(items, "", lang))
+            list_files += 1
+
+    # ---------- 2. EU4 list HTMLs ----------
+    all_ids[("eu4", "province")] = [r[0] for r in eu4_idx["province"]]
+    all_ids[("eu4", "wonder")] = [r[0] for r in eu4_idx["wonder"]]
+    for lang in GAME_LANGS["eu4"]:
+        # province 按大洲分组
+        groups = defaultdict(list)
+        for r in eu4_idx["province"]:
+            cont = (r[4] if lang == "zh" else r[3]) or ("其他" if lang == "zh" else "Other")
+            pri, alt = pick_name("eu4", "province", r[0], r[1], r[2], lang)
+            groups[cont].append((f"province/{r[0]}", pri, alt))
+        secs = []
+        for cont in sorted(groups):
+            items = sorted(groups[cont], key=lambda x: x[1].casefold())
+            secs.append(f'<section class="hub-g"><h2>{esc(cont)}</h2>{render_list_links(items, "eu4/", lang)}</section>')
+        write_text(os.path.join(list_root, "eu4", f"province.{lang}.html"), "".join(secs))
+        list_files += 1
+
+        w_items = sorted(
+            [(f"wonder/{r[0]}", *pick_name("eu4", "wonder", r[0], r[1], r[2], lang)) for r in eu4_idx["wonder"]],
+            key=lambda x: x[1].casefold(),
+        )
+        write_text(os.path.join(list_root, "eu4", f"wonder.{lang}.html"), render_list_links(w_items, "eu4/", lang))
+        list_files += 1
+
+    # ---------- 3. CK3 & V3 list HTMLs ----------
+    for game, idx_obj in (("ck3", ck3_idx), ("v3", v3_idx)):
+        prefix = f"{game}/"
+        for kind in GAMES[game]["kinds"]:
+            rows = idx_obj.get(kind, [])
+            all_ids[(game, kind)] = [r[0] for r in rows]
+            for lang in GAME_LANGS[game]:
+                items = []
+                for r in rows:
+                    pri, alt = pick_name(game, kind, r[0], r[1], r[2], lang)
+                    items.append((f"{kind}/{r[0]}", pri, alt))
+                items.sort(key=lambda x: x[1].casefold())
+                write_text(os.path.join(list_root, game, f"{kind}.{lang}.html"), render_list_links(items, prefix, lang))
+                list_files += 1
+
+    # ---------- 4. Sitemaps（控制文件数量与单个 XML 体积） ----------
+    sm_dir = os.path.join(PUB, "sitemaps")
+    shutil.rmtree(sm_dir, ignore_errors=True)
+    os.makedirs(sm_dir, exist_ok=True)
+    sm_files = []
+
+    def write_urlset(name, urls):
+        lines = [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+        ]
+        for u in urls:
+            lines.append(f"<url><loc>{u}</loc></url>")
+        lines.append("</urlset>")
+        write_text(os.path.join(sm_dir, name), "\n".join(lines))
+        sm_files.append(name)
+
+    # 门户、索引、更新日志
+    hub_urls = []
+    cl_index = os.path.join(DATA, "changelog", "index.json")
+    cl_ids = [c["id"] for c in json.load(open(cl_index, encoding="utf-8"))] if os.path.exists(cl_index) else []
+    for lang in LANG_CODES:
+        hub_urls.append(f"{SITE}/{lang}/")
+        hub_urls.append(f"{SITE}/{lang}/changelog")
+        for g in ("eu5", "eu4", "ck3", "v3"):
+            if lang not in GAME_LANGS[g]:
+                continue
+            pref = GAMES[g]["prefix"]
+            if pref:
+                hub_urls.append(f"{SITE}/{lang}/{pref}")
+            for k in GAMES[g]["kinds"]:
+                if manifest["games"][g]["counts"].get(k):
+                    hub_urls.append(f"{SITE}/{lang}/{pref}list/{k}")
+        if lang in ("zh", "en"):
+            for cid in cl_ids:
+                hub_urls.append(f"{SITE}/{lang}/changelog/{cid}")
+    write_urlset("home.xml", hub_urls)
+
+    # 每个 (game, lang) 生成 1–3 个分块 sitemap（仅生成该游戏真正支持的语种，杜绝重复内容）
+    for g in ("eu5", "eu4", "ck3", "v3"):
+        pref = GAMES[g]["prefix"]
+        g_pairs = []
+        for k in GAMES[g]["kinds"]:
+            for eid in sorted(all_ids[(g, k)]):
+                g_pairs.append(f"{pref}{k}/{eid}")
+        for lang in GAME_LANGS[g]:
+            urls = [f"{SITE}/{lang}/{p}" for p in g_pairs]
+            if len(urls) <= SITEMAP_CHUNK:
+                write_urlset(f"{g}-{lang}.xml", urls)
             else:
-                ordered = sorted(items, key=lambda i: items[i]["n"]["en"].casefold())
-                body_ = '<ul class="cols">' + "".join(
-                    f'<li><a href="/{lang}/{kind}/{i}">{esc(items[i]["n"][lang])}</a>'
-                    + (f' <span class="alt">{esc(items[i]["n"][alt])}</span>' if kind != "character" and items[i]["n"][alt] != items[i]["n"][lang] else "") + "</li>"
-                    for i in ordered) + "</ul>"
-            with open(f"{DATA}/p/list/{kind}.{lang}.html", "w", encoding="utf-8") as fh:
-                fh.write(body_)
+                for idx_c in range(0, len(urls), SITEMAP_CHUNK):
+                    part = idx_c // SITEMAP_CHUNK + 1
+                    write_urlset(f"{g}-{lang}-{part}.xml", urls[idx_c:idx_c + SITEMAP_CHUNK])
 
-    def alternates(path):
-        return (f'<xhtml:link rel="alternate" hreflang="zh-Hans" href="{SITE}/zh/{path}"/>'
-                f'<xhtml:link rel="alternate" hreflang="en" href="{SITE}/en/{path}"/>'
-                f'<xhtml:link rel="alternate" hreflang="x-default" href="{SITE}/en/{path}"/>')
+    write_text(
+        os.path.join(PUB, "sitemap.xml"),
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc></sitemap>" for n in sorted(sm_files))
+        + "\n</sitemapindex>\n",
+    )
 
-    # 站点地图：每类每语言一个文件，带 hreflang 互指（自身、对方语言、x-default，与页面头部一致）
-    os.makedirs(f"{PUB}/sitemaps", exist_ok=True)
-    index_entries = []
-    for kind, items in pages.items():
-        for lang in ("zh", "en"):
-            other = "en" if lang == "zh" else "zh"
-            lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
-            for i in sorted(items):
-                lines.append(f"<url><loc>{SITE}/{lang}/{kind}/{i}</loc>{alternates(f'{kind}/{i}')}</url>")
-            lines.append("</urlset>")
-            name = f"{lang}-{kind}.xml"
-            with open(f"{PUB}/sitemaps/{name}", "w", encoding="utf-8") as fh:
-                fh.write("\n".join(lines))
-            index_entries.append(name)
-    with open(f"{PUB}/sitemap.xml", "w", encoding="utf-8") as fh:
-        fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                 + f"<sitemap><loc>{SITE}/sitemaps/home.xml</loc></sitemap>\n"
-                 + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc></sitemap>" for n in sorted(index_entries))
-                 + "\n</sitemapindex>\n")
-    hub_paths = [""] + [f"list/{k}" for k in pages]
-    # 更新日志：列表页与每次更新的对比页
-    cl_index = f"{DATA}/changelog/index.json"
-    if os.path.exists(cl_index):
-        hub_paths += ["changelog"] + [f"changelog/{c['id']}" for c in json.load(open(cl_index, encoding="utf-8"))]
-    with open(f"{PUB}/sitemaps/home.xml", "w", encoding="utf-8") as fh:
-        fh.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
-                 + "\n".join(f"<url><loc>{SITE}/{lang}/{p}</loc>{alternates(p)}</url>" for p in hub_paths for lang in ("zh", "en"))
-                 + "\n</urlset>\n")
+    # ---------- 5. robots.txt ----------
+    disallow_maps = "\n".join(f"Disallow: /{l}/map/" for l in LANG_CODES)
+    write_text(
+        os.path.join(PUB, "robots.txt"),
+        "User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: SemrushBot\nDisallow: /\n\n"
+        f"User-agent: *\nAllow: /\n{disallow_maps}\nDisallow: /*.md$\n\n"
+        f"Sitemap: {SITE}/sitemap.xml\n",
+    )
 
-    # 免费版 Worker 每天 10 万次调用：训练类爬虫全站抓取（约 17.6 万个网址）会耗尽额度，
-    # 只放行搜索类爬虫；条目的 .md 副本不进索引，也不让爬虫抓（用户触发的 AI 助手仍可按 llms.txt 取用）
-    with open(f"{PUB}/robots.txt", "w") as fh:
-        fh.write("User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: SemrushBot\nDisallow: /\n\n"
-                 "User-agent: *\nAllow: /\nDisallow: /zh/map/\nDisallow: /en/map/\nDisallow: /*.md$\n\n"
-                 f"Sitemap: {SITE}/sitemap.xml\n")
+    # ---------- 6. llms.txt ----------
+    g = manifest["games"]
+    write_text(
+        os.path.join(PUB, "llms.txt"),
+        f"""# H2O's Paradox Mod Wiki / H2O 的 P 社 Mod 百科
 
-    k = idx["kinds"]
-    total = sum(k.values())
-    with open(f"{PUB}/llms.txt", "w", encoding="utf-8") as fh:
-        fh.write(f"""# H2O's EU5 Mod Workshop / H2O 的 EU5 mod 工坊
+> Multilingual encyclopedia of {manifest['total']:,} historical description entries across six Paradox Interactive grand strategy mods by H2O (Wang Yufeng): Europa Universalis V ({g['eu5']['total']:,} entries, 11 languages), Europa Universalis IV ({g['eu4']['total']:,} entries, EN/ZH), Crusader Kings III ({g['ck3']['total']:,} entries, 9 languages), and Victoria 3 ({g['v3']['total']:,} entries, 11 languages). Unofficial fan project; not affiliated with Paradox Interactive.
 
-> Bilingual (Simplified Chinese / English) wiki of {total:,} entries written for three Europa Universalis V mods by H2O (Wang Yufeng): descriptions for {k['location']:,} map locations, {k['character']:,} historical characters, and {total - k['location'] - k['character']:,} countries, cultures, dynasties, religions, languages, gods, holy sites and more. Every entry lists the sources it was written from. Unofficial fan project; not affiliated with Paradox Interactive.
+## URL Structure
 
-Entry text is CC BY-SA 4.0. Names follow the game's official English and Simplified Chinese localization (1337 start date).
+- Supported languages: {", ".join(LANG_CODES)}
+- EU5 (default): {SITE}/{{lang}}/{{kind}}/{{id}}  (interactive map at {SITE}/{{lang}}/)
+- EU4: {SITE}/{{lang}}/eu4/{{kind}}/{{id}}  (kinds: province, wonder)
+- CK3: {SITE}/{{lang}}/ck3/{{kind}}/{{id}}  (15 kinds: empire, kingdom, duchy, county, barony, character, house, culture, heritage, language, holy_site, project, titular titles)
+- Victoria 3: {SITE}/{{lang}}/v3/{{kind}}/{{id}}  (13 kinds: region, state, hub, starting_country, formable_country, other_country, character, trait, company, good, monument, culture, religion)
+- Plain Markdown copy of any article: append `.md` to the article URL.
+- Changelogs across all 6 mods: {SITE}/{{lang}}/changelog
 
-## Reading entries
+## Mods on Steam Workshop
 
-- Article URL pattern: {SITE}/{{lang}}/{{kind}}/{{id}} where lang is `zh` or `en`; kinds: {", ".join(KIND_LABEL)}.
-- Example: {SITE}/en/location/figeac , {SITE}/zh/country/CHI
-- Articles are server-rendered HTML with schema.org JSON-LD, the full text and the source list.
-- Plain Markdown of any article: append `.md` to its URL, e.g. {SITE}/en/location/figeac.md
-- Index of every entry of one kind: {SITE}/{{lang}}/list/{{kind}} (locations are listed by province).
-
-## Machine-readable data
-
-- [Sitemap]({SITE}/sitemap.xml): every article URL in both languages.
-- Entry index (names, ids, links between entries): {SITE}/data/{{build}}/index.json — the current build path is in the `data-data` attribute of any page's <html> element.
-- Per-entry page data: {SITE}/data/{{build}}/p/{{kind}}/{{shard}}.json (shard = FNV-1a 32-bit hash of the id, modulo the count in p/shards.json).
-
-## Mods
-
-- Descriptions for Every Tile: https://steamcommunity.com/sharedfiles/filedetails/?id=3830305546
-- Descriptions for Every Historical Character: https://steamcommunity.com/sharedfiles/filedetails/?id=3833397845
-- Descriptions Expanded: Countries, Cultures, Dynasties & More: https://steamcommunity.com/sharedfiles/filedetails/?id=3838927963
-- Author's site: https://wangyufeng.org/
-""")
-    print({k: v for k, v in shards_meta.items()}, "pages", sum(len(v) for v in pages.values()))
+- EU5 Collection: https://steamcommunity.com/sharedfiles/filedetails/?id=3838947253
+- EU5 Descriptions for Every Tile: https://steamcommunity.com/sharedfiles/filedetails/?id=3830305546
+- EU5 Descriptions for Every Historical Character: https://steamcommunity.com/sharedfiles/filedetails/?id=3833397845
+- EU5 Descriptions Expanded: https://steamcommunity.com/sharedfiles/filedetails/?id=3838927963
+- EU4 Province & Great Project Descriptions: https://steamcommunity.com/sharedfiles/filedetails/?id=3833082096
+- CK3 Descriptions Expanded: https://steamcommunity.com/sharedfiles/filedetails/?id=3846107142
+- Victoria 3 Descriptions Expanded: https://steamcommunity.com/sharedfiles/filedetails/?id=3845677160
+- Author: https://wangyufeng.org/
+""",
+    )
+    print(f"[Pages] Done: list_files={list_files}, sitemaps={len(sm_files)}")
 
 
 if __name__ == "__main__":

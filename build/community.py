@@ -10,8 +10,8 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODS = os.path.dirname(ROOT)
-LATER = f"{MODS}/eu5-locations/research/tasks/later_cities.tsv"
-ANCIENT = f"{MODS}/eu5-locations/research/tasks/ancient_cities.tsv"
+LATER = f"{MODS}/eu5-location-descriptions/tasks/later_cities.tsv"
+ANCIENT = f"{MODS}/eu5-location-descriptions/tasks/ancient_cities.tsv"
 
 WORKSHOP = {"zh": "创意工坊", "en": "Workshop"}
 REDDIT = {"zh": "Reddit", "en": "Reddit"}
