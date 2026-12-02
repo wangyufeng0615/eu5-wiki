@@ -112,7 +112,13 @@ html[lang="en"] #insp .ix p, html[lang="en"] .rel .rt p { font-size: 16px; line-
 .plain li { padding: 2px 0; }
 /* 地图列：地图在上，图层切换在下 */
 .mapcol { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-#slot-map { flex: 1; min-height: 0; background: #c9dce8; }
+#slot-map { position: relative; flex: 1; min-height: 0; background: #c9dce8; }
+/* 地图页铺满整行：外层 main#page 不再套页面宽度与内边距（软导航切换时自动生效） */
+#page:has(> .mappage) { max-width: none; padding: 0; }
+.map-zoom { position: absolute; z-index: 2; top: 10px; right: 10px; display: grid; border: 1px solid var(--line2); border-radius: 4px; overflow: hidden; }
+.map-zoom button { width: 31px; height: 30px; padding: 0; color: var(--text); background: #fff; border: 0; font-size: 20px; }
+.map-zoom button + button { border-top: 1px solid var(--line); }
+.map-attr { position: absolute; z-index: 2; bottom: 0; right: 0; padding: 2px 5px; background: rgba(255,255,255,0.82); font-size: 11px; }
 .map-preview { position: absolute; z-index: 1; inset: 0; overflow: hidden; background: #c9dce8 var(--world) repeat-x calc(50% - 115.5px) calc(50% + 172.8px) / 1663.5px; cursor: grab; touch-action: none; user-select: none; }
 .map-preview.dragging { cursor: grabbing; }
 .map-preview:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
@@ -143,6 +149,9 @@ html[lang="en"] #insp .ix p, html[lang="en"] .rel .rt p { font-size: 16px; line-
 .infobox table { width: 100%; border-collapse: collapse; }
 .infobox th, .infobox td { padding: 5px 10px; text-align: left; vertical-align: top; border-top: 1px solid var(--bg3); }
 .infobox th { width: 38%; font-weight: 600; color: var(--muted); }
+.infobox .ib-act { padding: 6px 10px 8px; border-top: 1px solid var(--bg3); font-size: 13px; }
+ol.src li { margin: 2px 0; overflow-wrap: anywhere; }
+ol.src .src-host { color: var(--faint); font-size: 12.5px; }
 .ib-link { display: block; padding: 6px 10px; border-top: 1px solid var(--line); }
 .ib-mod { padding: 7px 10px 9px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); line-height: 1.5; }
 .text p { margin: 0 0 14px; font-family: var(--read); font-size: 16px; line-height: 1.85; }

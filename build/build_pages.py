@@ -243,7 +243,8 @@ def main():
 - EU4: {SITE}/{{lang}}/eu4/{{kind}}/{{id}}  (kinds: province, wonder)
 - CK3: {SITE}/{{lang}}/ck3/{{kind}}/{{id}}  (15 kinds: empire, kingdom, duchy, county, barony, character, house, culture, heritage, language, holy_site, project, titular titles)
 - Victoria 3: {SITE}/{{lang}}/v3/{{kind}}/{{id}}  (13 kinds: region, state, hub, starting_country, formable_country, other_country, character, trait, company, good, monument, culture, religion)
-- Plain Markdown copy of any article: append `.md` to the article URL.
+- Category indexes (every entry linked, server-rendered): {SITE}/{{lang}}/list/{{kind}} (EU5) or {SITE}/{{lang}}/{{game}}/list/{{kind}}
+- Plain Markdown copy of any article: append `.md` to the article URL. It is meant for on-demand reading; robots.txt asks bulk crawlers to skip these copies because the HTML pages carry the same text.
 - Changelogs across all 6 mods: {SITE}/{{lang}}/changelog
 
 ## Mods on Steam Workshop

@@ -46,6 +46,8 @@ const csp = (nonce) => [
   'upgrade-insecure-requests',
 ].join('; ')
 
+const safeDecode = (s) => { try { return decodeURIComponent(s) } catch { return '' } }
+
 const newNonce = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))
 
 const SECURITY = {
@@ -188,7 +190,22 @@ function fill(tpl, { lang, game = 'eu5', activeSection = '', path, title, head =
   return out
 }
 
-function headTags({ lang, title, desc, path, game = null, ld = null, md = null }) {
+function homeJsonLd(lang, desc) {
+  const info = LANG_MAP[lang] || LANG_MAP.en
+  const names = [...new Set(LANGS.map((l) => ui(l.code).site))]
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/${lang}/`, name: ui(lang).site,
+        alternateName: names.filter((n) => n !== ui(lang).site), description: desc, inLanguage: info.bcp47,
+        author: AUTHOR, about: GAME_LIST.map((g) => GAME_SCHEMA[g]),
+      },
+    ],
+  }
+}
+
+function headTags({ lang, title, desc, path, game = null, ld = null, md = null, ogType = null }) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   const t = ui(lang)
   const rest = path.replace(/^\/[a-z]{2}/, '') || '/'
@@ -202,7 +219,7 @@ function headTags({ lang, title, desc, path, game = null, ld = null, md = null }
     `<meta name="description" content="${esc(desc)}" />`,
     `<link rel="canonical" href="${canonical}" />`,
     alts, xdef,
-    `<meta property="og:type" content="${ld ? 'article' : 'website'}" />`,
+    `<meta property="og:type" content="${ogType || (ld ? 'article' : 'website')}" />`,
     `<meta property="og:site_name" content="${esc(t.site)}" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(desc)}" />`,
@@ -236,6 +253,37 @@ function staticLocatorHtml(geo, lang, kind, id, name) {
   const by = Math.round(78 - v * size)
   return `<a class="loc-mini" href="/${lang}/map/${kind}/${encodeURIComponent(id)}" title="${esc(name)}" style="background-image:url(${BUILD.data}/overview.webp);background-size:${size}px ${size}px;background-position:${bx}px ${by}px"><span class="loc-pin"></span></a>`
 }
+
+// 参考资料有两种格式：纯网址字符串，或 { title, url, language? } 对象
+function sourceOf(s) {
+  const url = typeof s === 'string' ? s : s?.url
+  if (!url || !/^https?:\/\//.test(url)) return null
+  let host = ''
+  try { host = new URL(url).hostname.replace(/^www\./, '') } catch { return null }
+  let title = typeof s === 'string' ? '' : (s.title || '').trim()
+  if (!title) {
+    // 维基百科等网址取最后一段作为标题
+    const raw = url.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop() || ''
+    let last = raw
+    try { last = decodeURIComponent(raw) } catch { /* 网址里有残缺的百分号编码时保留原样 */ }
+    title = last.replace(/_/g, ' ').trim()
+  }
+  // 不少标题是从网址截出来的路径片段。只处理两种明显的片段，真名（Ely、Saint-Malo、Al-Ula、中文标题）原样保留：
+  //  - 含数字的 ASCII 串：去扩展名、分隔符换空格；没有 4 个字母以上的单词（如 1kshc80fn5iix、NM-01-006-0153）就只显示站点名
+  //  - 全小写且带连字符或下划线：分隔符换空格（如 omradets-historia）
+  if (title && !/[^\x00-\x7f]/.test(title) && !/\s/.test(title)) {
+    if (/\d/.test(title)) {
+      title = title.replace(/\.(pdf|html?|php|aspx?)$/i, '').replace(/[-_+.]+/g, ' ').trim()
+      if (!/(^|\s)[A-Za-z]{4,}(?=\s|$)/.test(title)) title = ''
+    } else if (title === title.toLowerCase() && /[-_]/.test(title)) {
+      title = title.replace(/\.(pdf|html?|php|aspx?)$/i, '').replace(/[-_]+/g, ' ').trim()
+    }
+  }
+  if (!title || title === host) title = host
+  return { url, title, host }
+}
+
+const colon = (lang) => (lang === 'zh' || lang === 'ja' ? '：' : ': ')
 
 function articleHtml(entry, game, kind, id, lang) {
   const { meta, name, text, isFallback } = entry
@@ -286,8 +334,9 @@ function articleHtml(entry, game, kind, id, lang) {
     ? `<h2>${esc(t.community)}</h2><ul class="src">${meta.cr.map((c) => `<li><strong>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name)}</strong> (${esc(c.version)}): ${esc(pickPair(c.text?.en, c.text?.zh, lang))}</li>`).join('')}</ul>`
     : ''
 
-  const sources = meta.s?.length
-    ? `<h2>${esc(t.sources)}</h2><ol class="src">${meta.s.map((u) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></li>`).join('')}</ol>`
+  const srcList = (meta.s || []).map(sourceOf).filter(Boolean)
+  const sources = srcList.length
+    ? `<h2>${esc(t.sources)}</h2><ol class="src">${srcList.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>${x.title !== x.host ? ` <span class="src-host">${esc(x.host)}</span>` : ''}</li>`).join('')}</ol>`
     : ''
 
   const modId = meta.mod
@@ -295,7 +344,7 @@ function articleHtml(entry, game, kind, id, lang) {
   const collLink = game === 'eu5'
     ? ` · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${GAMES.eu5.collection}" target="_blank" rel="noopener">${esc(t.collection)}</a>`
     : ''
-  const foot = `<footer class="art-foot">${esc(t.from)}: <strong>${esc(mTitle)}</strong> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}" target="_blank" rel="noopener">${esc(t.workshop)}</a>${collLink}</footer>`
+  const foot = `<footer class="art-foot">${esc(t.from)}${colon(lang)}<strong>${esc(mTitle)}</strong> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}" target="_blank" rel="noopener">${esc(t.workshop)}</a>${collLink}</footer>`
 
   return `<article class="article">`
     + `<nav class="crumbs" aria-label="breadcrumb">${crumbs.join('')}</nav>`
@@ -317,12 +366,13 @@ function articleMarkdown(entry, game, kind, id, lang) {
     lines.push(`- **${fieldLabel(fk, lang)}**: ${pickPair(enV, zhV, lang)}`)
   }
   lines.push('', markdownLinks(text, lang, game), '')
-  if (meta.s?.length) {
+  const srcList = (meta.s || []).map(sourceOf).filter(Boolean)
+  if (srcList.length) {
     lines.push(`## ${t.sources}`, '')
-    for (const u of meta.s) lines.push(`- ${u}`)
+    for (const x of srcList) lines.push(`- [${x.title.replace(/[[\]]/g, '')}](${x.url})`)
     lines.push('')
   }
-  lines.push('---', `${t.from}: ${modName(meta.mod, lang)} (https://steamcommunity.com/sharedfiles/filedetails/?id=${meta.mod})`)
+  lines.push('---', `${t.from}${colon(lang)}${modName(meta.mod, lang)} (https://steamcommunity.com/sharedfiles/filedetails/?id=${meta.mod})`)
   return lines.join('\n')
 }
 
@@ -343,6 +393,7 @@ function articleJsonLd(entry, game, kind, id, lang, url, desc) {
         image: `${SITE}/og.jpg`, author: AUTHOR, about: GAME_SCHEMA[game],
         isPartOf: { '@type': 'WebSite', name: ui(lang).site, url: `${SITE}/${lang}/` },
         ...(meta.wd ? { sameAs: `https://www.wikidata.org/wiki/${meta.wd}` } : {}),
+        ...(meta.s?.length ? { citation: meta.s.map(sourceOf).filter(Boolean).slice(0, 10).map((x) => x.url) } : {}),
       },
       { '@type': 'BreadcrumbList', itemListElement: crumbs },
     ],
@@ -589,6 +640,12 @@ async function handle(req, env, ctx) {
 
   const segs = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
   const lang = segs[0]
+  if (LANG_SET.has(lang) && !path.includes('//')) {
+    // 语言首页与各游戏门户页以斜杠结尾（/zh/、/zh/eu4/），其余页面不带结尾斜杠
+    const isHome = segs.length === 1 || (segs.length === 2 && ['eu4', 'ck3', 'v3'].includes(segs[1]))
+    const want = isHome ? `/${segs.join('/')}/` : path.replace(/\/+$/, '')
+    if (want !== path) return Response.redirect(`${origin}${want}${url.search}`, 301)
+  }
   if (!LANG_SET.has(lang)) return notFound(env, origin, negotiateLang(req), isFrag)
   const parts = segs.slice(1)
   const t = ui(lang)
@@ -604,13 +661,14 @@ async function handle(req, env, ctx) {
   // 4. EU5 首页（交互地图）
   if (parts.length === 0 || (parts[0] === 'map' && parts.length <= 3)) {
     return respond(req, env, ctx, async () => {
-      const title = `${t.site}`
+      const title = `${t.homeTitle} - ${t.site}`
       const page = eu5HomeHtml(lang)
       if (isFrag) return fragJson({ title, game: 'eu5', activeSection: '', html: page })
       const tpl = await shell(env, origin)
+      const desc = t.homeDesc(BUILD.games.eu5.counts.location || 0, BUILD.games.eu5.total, BUILD.total)
       return html(fill(tpl, {
         lang, game: 'eu5', path: `/${lang}/`, title, inline: true,
-        head: headTags({ lang, title, desc: t.siteDesc, path: `/${lang}/` }),
+        head: headTags({ lang, title, desc, path: `/${lang}/`, ld: homeJsonLd(lang, desc), ogType: 'website' }),
         page,
       }), 200, { lang })
     })
@@ -714,7 +772,7 @@ async function handle(req, env, ctx) {
   // 6c. 条目 Markdown 版
   if (sub.length === 2 && GAMES[game].kinds.includes(sub[0]) && sub[1].endsWith('.md')) {
     const kind = sub[0]
-    const id = decodeURIComponent(sub[1].slice(0, -3))
+    const id = safeDecode(sub[1].slice(0, -3))
     if (!ID_RE.test(id)) return notFound(env, origin, lang, isFrag)
     return respond(req, env, ctx, async () => {
       const entry = await entryData(env, origin, game, kind, id, lang)
@@ -734,7 +792,7 @@ async function handle(req, env, ctx) {
   // 6d. 条目正文页
   if (sub.length === 2 && GAMES[game].kinds.includes(sub[0])) {
     const kind = sub[0]
-    const id = decodeURIComponent(sub[1])
+    const id = safeDecode(sub[1])
     if (!ID_RE.test(id)) return notFound(env, origin, lang, isFrag)
     return respond(req, env, ctx, async () => {
       const entry = await entryData(env, origin, game, kind, id, lang)

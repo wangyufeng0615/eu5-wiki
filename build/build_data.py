@@ -326,11 +326,17 @@ def build_eu5(meta_shards, tx_data, search_rows, names_out):
     owned_by = defaultdict(list)
     count_owner = defaultdict(int)
 
+    def loc_name(key, lang):
+        nm = entry_names.get(("location", key))
+        return nm.get(lang) if nm else None
+
     for lid in sorted(loc_meta_yaml.keys()):
         d = loc_meta_yaml[lid]
         a = d.get("attributes") or {}
         lat, lon = d["coords"]
-        where = (d["where"]["en"], zh_val(d["where"]))
+        # 省份名在游戏本地化里常写成 $地块键$ 引用，这里展开成真实名字
+        where = (game_loc.expand(loc_map, d["where"]["en"], "en", loc_name),
+                 game_loc.expand(loc_map, zh_val(d["where"]), "zh", loc_name))
         o = owners.get(lid)
         nm = entry_names[("location", lid)]
         wi = t_where.get(where)
@@ -883,7 +889,7 @@ def build_ck3(meta_shards, tx_data, search_rows, names_out):
         nm = {}
         for code in langs:
             if kind == "character":
-                nm[code] = zh_fb if code == "zh" else en_fb
+                nm[code] = game_loc.expand(loc_map, zh_fb, "zh") if code == "zh" else game_loc.expand(loc_map, en_fb, "en")
             else:
                 fb = zh_fb if code == "zh" else en_fb
                 nm[code] = game_loc.resolve_name(loc_map, cand, code, fb)
@@ -920,7 +926,9 @@ def build_ck3(meta_shards, tx_data, search_rows, names_out):
             nm = entry_names[(kind, eid)]
             return [f"ck3/{kind}/{eid}", nm["en"], nm["zh"]]
         if fb_en or fb_zh:
-            return [None, fb_en or fb_zh, fb_zh or fb_en]
+            en = game_loc.expand(loc_map, fb_en or fb_zh, "en")
+            zh = game_loc.expand(loc_map, fb_zh or fb_en, "zh")
+            return [None, en, zh]
         return None
 
     idx_by_kind = defaultdict(list)
@@ -1101,7 +1109,7 @@ def build_v3(meta_shards, tx_data, search_rows, names_out):
         nm = {}
         for code in langs:
             if not cand:
-                nm[code] = zh_fb if code == "zh" else en_fb
+                nm[code] = game_loc.expand(loc_map, zh_fb, "zh") if code == "zh" else game_loc.expand(loc_map, en_fb, "en")
             else:
                 fb = zh_fb if code == "zh" else en_fb
                 nm[code] = game_loc.resolve_name(loc_map, cand, code, fb)
@@ -1143,7 +1151,9 @@ def build_v3(meta_shards, tx_data, search_rows, names_out):
             nm = entry_names[(kind, eid)]
             return [f"v3/{kind}/{eid}", nm["en"], nm["zh"]]
         if fb_en or fb_zh:
-            return [None, fb_en or fb_zh, fb_zh or fb_en]
+            en = game_loc.expand(loc_map, fb_en or fb_zh, "en")
+            zh = game_loc.expand(loc_map, fb_zh or fb_en, "zh")
+            return [None, en, zh]
         return None
 
     idx_by_kind = defaultdict(list)

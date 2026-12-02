@@ -16,6 +16,8 @@ LOC_ROOTS = {
 }
 
 LINE_RE = re.compile(r'^\s+([^\s:#][^:\s]*):\d*\s+"(.*)"\s*$')
+# 行尾带注释的写法：key: "值" # 注释（注释里没有引号）
+LINE_COMMENT_RE = re.compile(r'^\s+([^\s:#][^:\s]*):\d*\s+"(.*)"\s*#[^"]*$')
 REF_RE = re.compile(r"\$([^$\s|]+)(?:\|[^$]*)?\$")
 ICON_RE = re.compile(r"@[\w-]+!")
 FMT_OPEN_RE = re.compile(r"#[A-Za-z0-9_;:+,.-]+(?:\s+)")
@@ -57,7 +59,7 @@ def load_game(game, langs=None):
             try:
                 with open(f, encoding="utf-8-sig", errors="replace") as fh:
                     for line in fh:
-                        m = LINE_RE.match(line)
+                        m = LINE_RE.match(line) or LINE_COMMENT_RE.match(line)
                         if m:
                             table[m.group(1)] = m.group(2)
             except OSError:
@@ -83,12 +85,58 @@ def resolve(loc_map, key, lang, depth=5):
     return v
 
 
+HEX_SUFFIX_RE = re.compile(r"_[0-9A-F]{4}$")
+
+
+def _readable_key(key):
+    """本地化里查不到的键还原成可读名（如王朝键 Laval、dynn_Cui_5D14）。"""
+    k = re.sub(r"^(dynn|dyn|house|nick)_", "", key)
+    k = HEX_SUFFIX_RE.sub("", k).replace("_", " ").strip()
+    return k[:1].upper() + k[1:] if k else key
+
+
+def expand(loc_map, text, lang, names=None, depth=5):
+    """展开文本里的 $key$ 引用（游戏本地化常用这种写法引用别的键）。
+
+    依次查当前语言的本地化、调用方给的 names(key, lang)（如地块编号到地块名）、
+    英文本地化；都查不到时把键还原成可读名，保证页面上不出现 $key$。
+    """
+    if not text or "$" not in text:
+        return text
+
+    def lookup(key, lg, d):
+        raw = (loc_map.get(lg) or {}).get(key)
+        if raw is None or not raw.strip():
+            return None
+        v = _clean(expand(loc_map, raw, lg, names, d - 1)) if d > 0 else _clean(raw)
+        return v if v and "$" not in v and "[" not in v else None
+
+    def sub(m):
+        key = m.group(1)
+        v = lookup(key, lang, depth)
+        if v is None and names:
+            v = names(key, lang)
+        if v is None and lang != "en":
+            v = lookup(key, "en", depth)
+            if v is None and names:
+                v = names(key, "en")
+        return v if v else _readable_key(key)
+
+    return REF_RE.sub(sub, text)
+
+
 def resolve_name(loc_map, keys, lang, fallback=None):
-    """按候选键顺序查官方译名，找不到返回 fallback。"""
+    """按候选键顺序查官方译名，找不到返回 fallback（其中的 $key$ 引用会被展开）。"""
     for k in keys:
         if not k:
             continue
         v = resolve(loc_map, k, lang)
         if v:
             return v
-    return fallback
+    if not isinstance(fallback, str):
+        return fallback
+    # 回退名整串就是一个 $key$ 时按目标语言展开；否则回退名本身是中文或英文，
+    # 按它自己的语言展开，避免出现“英文前缀 + 法文名”这种混搭
+    if REF_RE.fullmatch(fallback.strip()):
+        return expand(loc_map, fallback, lang)
+    return expand(loc_map, fallback, "zh" if lang == "zh" else "en")

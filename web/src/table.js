@@ -120,5 +120,14 @@ export function mountTable(slot, { cols, rows, lang, onNavigate }) {
     }
   })
   wrap.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(renderSlice) }, { passive: true })
+  // 挂载时表格区域可能还没排好版（高度偏小），尺寸变化后按实际高度补齐可见行
+  if ('ResizeObserver' in window) {
+    let lastH = 0
+    const ro = new ResizeObserver(() => {
+      if (!wrap.isConnected) { ro.disconnect(); return }
+      if (wrap.clientHeight !== lastH) { lastH = wrap.clientHeight; if (!raf) raf = requestAnimationFrame(renderSlice) }
+    })
+    ro.observe(wrap)
+  }
   applyFilterAndSort()
 }
