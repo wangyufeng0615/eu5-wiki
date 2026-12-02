@@ -170,6 +170,23 @@
   }
  },
  {
+  "id": "ck3-1.4.1",
+  "version": "1.4.1",
+  "date": "2026-12-02",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.4.0",
+  "to": "v1.4.1",
+  "title": {
+   "zh": "扩写沃里克郡（感谢 @Virgel）",
+   "en": "Expanded County of Warwickshire (thanks @Virgel)"
+  },
+  "summary": {
+   "zh": "扩写英格兰麦西亚地区的沃里克郡历史介绍，涵盖 914 年埃塞尔弗莱德筑垒、1016 年文献首载、1068 年沃里克城堡兴建与 1266 年凯尼尔沃思围城战，同步全部 9 种官方语言。感谢创意工坊玩家 @Virgel 作为当地人的投稿。",
+   "en": "Expanded the County of Warwickshire description across all 9 official languages: Æthelflæd's 914 burh, the 1016 written record (Wæringwicscir), Warwick Castle (1068) and the 1266 Siege of Kenilworth. Thanks to @Virgel on the Workshop for the local community contribution."
+  }
+ },
+ {
   "id": "eu4-1.3.1",
   "version": "1.3.1",
   "date": "2026-11-30",

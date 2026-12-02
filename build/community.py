@@ -79,6 +79,13 @@ CREDITS = [
         ANCIENT_ITEM,
     ]},
     {"name": "Apocalypto", "url": "https://steamcommunity.com/id/mcp1992", "platform": WORKSHOP, "items": [ANCIENT_ITEM]},
+    # CK3 更多词条描述工坊页致谢段（2026-12-02，1.4.1）；工坊页只写了 @Virgel，没有主页链接
+    {"name": "Virgel", "url": None, "platform": WORKSHOP, "items": [
+        {"game": "ck3", "mod": "ck3", "version": "1.4.1",
+         "zh": "作为当地人热心投稿并扩写沃里克郡历史介绍",
+         "en": "local community write-up expanding the County of Warwickshire description",
+         "entries": [["county", "c_warwickshire"]]},
+    ]},
 ]
 
 

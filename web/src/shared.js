@@ -71,7 +71,7 @@ export const MODS = {
     kinds: ['country', 'dynasty', 'culture', 'culture_group', 'language', 'language_family', 'religion', 'religion_group',
       'religious_school', 'religious_aspect', 'god', 'holy_site', 'chivalric_order'] },
   3833082096: { game: 'eu4', ver: '1.3.2', zh: 'EU4 每省历史与奇观介绍', en: 'EU4 Province & Great Project Descriptions', kinds: ['province', 'wonder'] },
-  3846107142: { game: 'ck3', ver: '1.4.0', zh: 'CK3 更多词条描述', en: 'CK3 Descriptions Expanded', kinds: GAMES.ck3.kinds },
+  3846107142: { game: 'ck3', ver: '1.4.1', zh: 'CK3 更多词条描述', en: 'CK3 Descriptions Expanded', kinds: GAMES.ck3.kinds },
   3845677160: { game: 'v3', ver: '1.3.0', zh: '维多利亚 3 更多词条描述', en: 'Victoria 3 Descriptions Expanded', kinds: GAMES.v3.kinds },
 }
 

@@ -198,10 +198,9 @@ async function initTable(root = document) {
   const k = hubEl.dataset.listKind
   const slot = $('#table-slot', hubEl)
   if (!slot) return
-  // 若仍是原始静态列表或空，先显示骨架屏提供清晰加载反馈
-  if (!slot.querySelector('.twrap') && !slot.querySelector('.skel-wrap')) {
-    slot.innerHTML = skeletonHtml()
-  }
+  // 只有空白时才放骨架屏；服务器已输出的链接列表留着，等表格数据到了再替换，
+  // 首次访问要等 2–5 秒，这段时间读者仍能看到并点击条目
+  if (!slot.firstElementChild) slot.innerHTML = skeletonHtml()
   const isZh = LANG === 'zh'
   const pick2 = (en, zh) => (isZh ? (zh || en) : (en || zh))
   const pickLocal = (nmMap, kind, id, en, zh) => {

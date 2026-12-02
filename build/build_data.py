@@ -140,6 +140,24 @@ def load_latest_dist_yml(dist_dir, langs):
     return out
 
 
+def load_credits(game):
+    """社区贡献（build/community.py 生成）：{(kind, id): [致谢, ...]}，只取本游戏的条目（未标 game 的视为 EU5）。"""
+    credits = defaultdict(list)
+    comm_path = os.path.join(OUT, "community.json")
+    if not os.path.exists(comm_path):
+        return credits
+    for who in json.load(open(comm_path, encoding="utf-8")):
+        for it in who["items"]:
+            if it.get("game", "eu5") != game:
+                continue
+            for k, i in it["entries"]:
+                credits[(k, i)].append({
+                    "name": who["name"], "url": who["url"], "platform": who["platform"],
+                    "version": it["version"], "text": {"en": it["en"], "zh": it["zh"]},
+                })
+    return credits
+
+
 def store_entry(meta_shards, tx_data, game, kind, eid, meta_obj, names_by_lang, texts_by_lang):
     bucket = bucket_of(game, kind)
     ekey = entry_key(game, kind, eid)
@@ -380,16 +398,7 @@ def build_eu5(meta_shards, tx_data, search_rows, names_out):
             holy_at[gg["location"]["id"]].append(eid)
 
     # 社区贡献
-    comm_path = os.path.join(OUT, "community.json")
-    credits = defaultdict(list)
-    if os.path.exists(comm_path):
-        for who in json.load(open(comm_path, encoding="utf-8")):
-            for it in who["items"]:
-                for k, i in it["entries"]:
-                    credits[(k, i)].append({
-                        "name": who["name"], "url": who["url"], "platform": who["platform"],
-                        "version": it["version"], "text": {"en": it["en"], "zh": it["zh"]},
-                    })
+    credits = load_credits("eu5")
 
     def eu5_ref(kind, eid, fb=None):
         if not eid:
@@ -933,6 +942,7 @@ def build_ck3(meta_shards, tx_data, search_rows, names_out):
 
     idx_by_kind = defaultdict(list)
     featured = defaultdict(list)
+    ck3_credits = load_credits("ck3")
 
     for (kind, eid) in sorted(entries.keys()):
         d = entries[(kind, eid)]
@@ -1043,6 +1053,8 @@ def build_ck3(meta_shards, tx_data, search_rows, names_out):
             "mod": "3846107142", "k": kind, "n": {"en": nm["en"], "zh": nm["zh"]},
             "s": [], "c": {"en": crumbs_en, "zh": crumbs_zh}, "f": inf, "r": rel,
         }
+        if (kind, eid) in ck3_credits:
+            meta["cr"] = ck3_credits[(kind, eid)]
         store_entry(meta_shards, tx_data, "ck3", kind, eid, meta, nm, texts)
         idx_by_kind[kind].append([eid, nm["en"], nm["zh"], parent_en, parent_zh])
         if len(featured[kind]) < 8 and (ent.get("priority") == "high" or len(featured[kind]) < 6):

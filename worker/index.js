@@ -331,7 +331,7 @@ function articleHtml(entry, game, kind, id, lang) {
   }).join('')
 
   const comm = meta.cr?.length
-    ? `<h2>${esc(t.community)}</h2><ul class="src">${meta.cr.map((c) => `<li><strong>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name)}</strong> (${esc(c.version)}): ${esc(pickPair(c.text?.en, c.text?.zh, lang))}</li>`).join('')}</ul>`
+    ? `<h2>${esc(t.community)}</h2><ul class="src">${meta.cr.map((c) => `<li><strong>${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : esc(c.name)}</strong> (${esc(c.version)})${colon(lang)}${esc(pickPair(c.text?.en, c.text?.zh, lang))}</li>`).join('')}</ul>`
     : ''
 
   const srcList = (meta.s || []).map(sourceOf).filter(Boolean)
