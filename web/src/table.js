@@ -1,16 +1,20 @@
-// 虚拟滚动筛选排序表格（支持 EU5 / EU4 / CK3 / Victoria 3 全类目与 11 语官方译名）
+// 高性能虚拟滚动筛选排序表格（缓存 Intl.Collator + 软导航集成 + 零卡顿渲染）
 import { esc, ui } from './shared.js'
 
 const ROW_H = 34
-const OVERSCAN = 15
+const OVERSCAN = 14
 
-export function mountTable(slot, { cols, rows, lang }) {
+export function mountTable(slot, { cols, rows, lang, onNavigate }) {
   const t = ui(lang)
+  const collator = new Intl.Collator(lang === 'zh' ? 'zh-CN' : lang, { sensitivity: 'base', numeric: true })
   let sortCol = 0
   let sortDir = 1
   let globalQ = ''
   const colQ = cols.map(() => '')
   let filtered = rows
+
+  // 预计算每列小写值，避免筛选时重复分配字符串
+  const lcCols = cols.map((_, ci) => rows.map((r) => String(r.v[ci] ?? '').toLowerCase()))
 
   slot.innerHTML = `<div class="tbar">`
     + `<input class="t-q" type="search" placeholder="${esc(t.filterAll)}" autocomplete="off" spellcheck="false" />`
@@ -30,23 +34,35 @@ export function mountTable(slot, { cols, rows, lang }) {
 
   function applyFilterAndSort() {
     const gTerms = globalQ.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    const cTerms = colQ.map((q) => q.trim().toLowerCase())
-    filtered = rows.filter((r) => {
-      for (let i = 0; i < cTerms.length; i++) {
-        if (cTerms[i] && !String(r.v[i] ?? '').toLowerCase().includes(cTerms[i])) return false
+    const activeCols = []
+    for (let i = 0; i < colQ.length; i++) {
+      const q = colQ[i].trim().toLowerCase()
+      if (q) activeCols.push([i, q])
+    }
+    if (!gTerms.length && !activeCols.length) {
+      filtered = rows.slice()
+    } else {
+      filtered = []
+      outer: for (let ri = 0; ri < rows.length; ri++) {
+        for (let k = 0; k < activeCols.length; k++) {
+          const [ci, q] = activeCols[k]
+          if (!lcCols[ci][ri].includes(q)) continue outer
+        }
+        if (gTerms.length) {
+          const hay = rows[ri].hay
+          for (let k = 0; k < gTerms.length; k++) {
+            if (!hay.includes(gTerms[k])) continue outer
+          }
+        }
+        filtered.push(rows[ri])
       }
-      if (gTerms.length) {
-        const hay = r.hay
-        for (const term of gTerms) if (!hay.includes(term)) return false
-      }
-      return true
-    })
+    }
     const isNum = !!cols[sortCol]?.num
-    filtered.sort((a, b) => {
-      const av = a.v[sortCol], bv = b.v[sortCol]
-      if (isNum) return ((Number(av) || 0) - (Number(bv) || 0)) * sortDir
-      return String(av ?? '').localeCompare(String(bv ?? ''), undefined, { sensitivity: 'base', numeric: true }) * sortDir
-    })
+    if (isNum) {
+      filtered.sort((a, b) => ((Number(a.v[sortCol]) || 0) - (Number(b.v[sortCol]) || 0)) * sortDir)
+    } else {
+      filtered.sort((a, b) => collator.compare(String(a.v[sortCol] ?? ''), String(b.v[sortCol] ?? '')) * sortDir)
+    }
     cntEl.textContent = t.rowsCount(filtered.length, rows.length)
     heads.forEach((th, i) => {
       th.querySelector('.sa').textContent = i === sortCol ? (sortDir > 0 ? ' ▲' : ' ▼') : ''
@@ -55,7 +71,9 @@ export function mountTable(slot, { cols, rows, lang }) {
     renderSlice()
   }
 
+  let raf = 0
   function renderSlice() {
+    raf = 0
     const h = wrap.clientHeight || 560
     const top = wrap.scrollTop
     const start = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN)
@@ -66,20 +84,21 @@ export function mountTable(slot, { cols, rows, lang }) {
     if (padTop > 0) out.push(`<tr class="pad" style="height:${padTop}px"><td colspan="${cols.length}"></td></tr>`)
     for (let i = start; i < end; i++) {
       const r = filtered[i]
-      const tds = cols.map((c, ci) => {
+      let rowHtml = `<tr data-h="${r.href}">`
+      for (let ci = 0; ci < cols.length; ci++) {
         const val = r.v[ci] ?? ''
-        if (ci === 0) return `<td class="nm"><a href="${r.href}">${esc(val)}</a></td>`
-        if (c.link && r.links?.[ci]) return `<td><a href="${r.links[ci]}">${esc(val)}</a></td>`
-        return `<td class="${c.num ? 'num' : ''}">${esc(val)}</td>`
-      }).join('')
-      out.push(`<tr data-h="${r.href}">${tds}</tr>`)
+        if (ci === 0) rowHtml += `<td class="nm"><a href="${r.href}">${esc(val)}</a></td>`
+        else if (cols[ci].link && r.links?.[ci]) rowHtml += `<td><a href="${r.links[ci]}">${esc(val)}</a></td>`
+        else rowHtml += `<td class="${cols[ci].num ? 'num' : ''}">${esc(val)}</td>`
+      }
+      out.push(rowHtml + '</tr>')
     }
     if (padBot > 0) out.push(`<tr class="pad" style="height:${padBot}px"><td colspan="${cols.length}"></td></tr>`)
     tbody.innerHTML = out.join('')
   }
 
   let timer
-  const debounced = () => { clearTimeout(timer); timer = setTimeout(applyFilterAndSort, 80) }
+  const debounced = () => { clearTimeout(timer); timer = setTimeout(applyFilterAndSort, 70) }
   slot.querySelector('.t-q').addEventListener('input', (e) => { globalQ = e.target.value; debounced() })
   slot.querySelectorAll('tr.filters input').forEach((inp) => {
     inp.addEventListener('input', (e) => { colQ[Number(inp.dataset.fi)] = e.target.value; debounced() })
@@ -95,8 +114,11 @@ export function mountTable(slot, { cols, rows, lang }) {
   tbody.addEventListener('click', (e) => {
     if (e.target.closest('a')) return
     const tr = e.target.closest('tr[data-h]')
-    if (tr) location.href = tr.dataset.h
+    if (tr) {
+      if (onNavigate) onNavigate(tr.dataset.h)
+      else location.href = tr.dataset.h
+    }
   })
-  wrap.addEventListener('scroll', () => requestAnimationFrame(renderSlice), { passive: true })
+  wrap.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(renderSlice) }, { passive: true })
   applyFilterAndSort()
 }

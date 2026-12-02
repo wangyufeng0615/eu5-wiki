@@ -344,3 +344,51 @@ html[lang="fr"], html[lang="de"], html[lang="es"], html[lang="pt-BR"], html[lang
   .portal-mod { width: 100%; max-width: none; }
   .other-games { grid-template-columns: 1fr; }
 }
+
+/* ===== 性能与 Loading 交互反馈样式 ===== */
+/* 顶部进度条 */
+#nprog {
+  position: fixed; top: 0; left: 0; right: 0; height: 2.5px; z-index: 100;
+  background: linear-gradient(90deg, #3366cc, #5b8ff9, #b32424);
+  transform-origin: 0 50%; transform: scaleX(0); opacity: 0; pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+#nprog.done { transition: transform 0.14s ease-out, opacity 0.2s ease 0.1s; }
+#page { transition: opacity 0.12s ease; }
+#page.loading-fade { opacity: 0.62; }
+
+/* 骨架屏与内联加载动画 */
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.skel-wrap { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.skel-bar, .skel-row {
+  border-radius: 2px;
+  background: linear-gradient(90deg, #f0f2f5 25%, #e4e7ec 50%, #f0f2f5 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.25s infinite linear;
+}
+.skel-bar { height: 34px; width: 320px; max-width: 100%; }
+.skel-row { height: 30px; width: 100%; }
+.skel-row.short { width: 65%; }
+.skel-card { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.spin-inline {
+  display: inline-block; width: 13px; height: 13px; margin-right: 7px; vertical-align: -2px;
+  border: 2px solid var(--bg3); border-top-color: var(--link); border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* EU5 条目页零字节静态 Mercator 定位图 */
+.loc-mini {
+  position: relative; display: block; width: 100%; height: 156px;
+  background-color: #d7e6f3; background-repeat: repeat-x;
+  border-bottom: 1px solid var(--line); overflow: hidden;
+}
+.loc-pin {
+  position: absolute; left: 50%; top: 50%; width: 10px; height: 10px;
+  margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent);
+  border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(179, 36, 36, 0.35), 0 1px 4px rgba(0,0,0,0.35);
+}
+
+/* 预留图层栏高度，消除首屏 CLS */
+.layerbar { min-height: 40px; }
+.hub-g { content-visibility: auto; contain-intrinsic-size: 0 320px; }

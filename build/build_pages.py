@@ -24,10 +24,11 @@ def write_text(path, content):
 
 
 def render_list_links(items, game_prefix, lang):
-    """items: list of (id, primary_name, alt_name)"""
+    """items: list of (id, primary_name, alt_name); 大列表省去次级 alt 以大幅压缩首屏 HTML 与 DOM 节点"""
+    show_alt = len(items) <= 400
     parts = ['<ul class="cols">']
     for eid, pri, alt in items:
-        alt_html = f' <span class="alt">{esc(alt)}</span>' if alt and alt != pri else ""
+        alt_html = f' <span class="alt">{esc(alt)}</span>' if show_alt and alt and alt != pri else ""
         parts.append(f'<li><a href="/{lang}/{game_prefix}{eid}">{esc(pri)}</a>{alt_html}</li>')
     parts.append("</ul>")
     return "".join(parts)

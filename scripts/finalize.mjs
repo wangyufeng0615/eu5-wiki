@@ -102,7 +102,7 @@ for (const name of PACK) {
 let sRaw = 0, sBr = 0, sCnt = 0
 for (const f of walk(dataPath)) {
   const rel = f.slice(dataPath.length + 1)
-  if ((rel.startsWith('search/') || rel.startsWith('names/')) && rel.endsWith('.json')) {
+  if ((rel.startsWith('search/') || rel.startsWith('names/') || rel.startsWith('tbl/')) && rel.endsWith('.json')) {
     const [r, b] = packAbsFile(f, 9, true)
     sRaw += r; sBr += b; sCnt++
   }
