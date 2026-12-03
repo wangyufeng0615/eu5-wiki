@@ -235,7 +235,7 @@ def main():
         "# Search engines, AI crawlers, and AI agents are welcome!\n"
         "# Clean Markdown copies are available at <article-url>.md or via Accept: text/markdown.\n"
         "User-agent: SemrushBot\nUser-agent: AhrefsBot\nUser-agent: MJ12bot\nUser-agent: DotBot\nDisallow: /\n\n"
-        f"User-agent: *\nAllow: /\n{disallow_maps}\n\n"
+        f"User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n{disallow_maps}\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n",
     )
 

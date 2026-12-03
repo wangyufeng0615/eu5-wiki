@@ -68,6 +68,26 @@ const headers = (extra = {}) => ({ ...SECURITY, ...extra })
 const PAGE_CC = 'public, max-age=1800, s-maxage=86400, stale-while-revalidate=604800'
 const REDIR_CC = 'public, max-age=86400, s-maxage=604800'
 const PAGE_ETAG = `W/"${BUILD.id}"`
+const CONTENT_SIGNAL = 'search=yes, ai-input=yes, ai-train=yes'
+const DISCOVERY_LINKS = [
+  '</llms.txt>; rel="describedby"; type="text/markdown"',
+  '</sitemap.xml>; rel="sitemap"; type="application/xml"',
+  '</.well-known/api-catalog>; rel="api-catalog"',
+]
+const API_CATALOG_JSON = JSON.stringify({
+  linkset: [
+    {
+      anchor: `${SITE}/`,
+      'service-doc': [{ href: `${SITE}/llms.txt`, type: 'text/markdown' }],
+      describedby: [{ href: `${SITE}/llms.txt`, type: 'text/markdown' }],
+      item: [
+        { href: `${SITE}/en/`, type: 'text/markdown' },
+        { href: `${SITE}/zh/`, type: 'text/markdown' },
+        { href: `${SITE}/sitemap.xml`, type: 'application/xml' },
+      ],
+    },
+  ],
+}, null, 2)
 
 function wantsMarkdown(req) {
   const a = (req.headers.get('Accept') || '').toLowerCase()
@@ -83,19 +103,21 @@ function redirect301(location) {
   })
 }
 
-function html(body, status = 200, { lang = 'zh', cache = true, varyAccept = false } = {}) {
+function html(body, status = 200, { lang = 'zh', cache = true, varyAccept = false, extraLinks = [] } = {}) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   const extra = {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Language': info.bcp47,
     'Cache-Control': cache ? PAGE_CC : 'no-store',
+    'Content-Signal': CONTENT_SIGNAL,
+    Link: [...DISCOVERY_LINKS, ...extraLinks].join(', '),
   }
   if (cache) extra.ETag = PAGE_ETAG
   if (varyAccept) extra.Vary = 'Accept'
   return new Response(body, { status, headers: headers(extra) })
 }
 
-function markdownResponse(body, lang, canonicalPath) {
+function markdownResponse(body, lang, canonicalPath, vary = 'Accept') {
   const info = LANG_MAP[lang] || LANG_MAP.en
   return new Response(body, {
     status: 200,
@@ -103,9 +125,10 @@ function markdownResponse(body, lang, canonicalPath) {
       'Content-Type': 'text/markdown; charset=utf-8',
       'Cache-Control': PAGE_CC,
       ETag: PAGE_ETAG,
-      Vary: 'Accept',
+      Vary: vary,
       'Content-Language': info.bcp47,
-      Link: `<${SITE}${canonicalPath}>; rel="canonical"`,
+      'Content-Signal': CONTENT_SIGNAL,
+      Link: [`<${SITE}${canonicalPath}>; rel="canonical"`, ...DISCOVERY_LINKS].join(', '),
       'X-Robots-Tag': 'noindex',
       'x-markdown-tokens': String(Math.max(1, Math.round(body.length / 4))),
     }),
@@ -909,11 +932,32 @@ async function handle(req, env, ctx) {
     return packedAsset(req, env, origin, path, 'application/x-protobuf', { brOnly: true })
   }
 
-  // 2. 根路径语言协商
+  // 1b. RFC 9727 API Catalog for AI Agents
+  if (path === '/.well-known/api-catalog') {
+    return new Response(API_CATALOG_JSON, {
+      status: 200,
+      headers: headers({
+        'Content-Type': 'application/linkset+json; charset=utf-8',
+        'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+        'Content-Signal': CONTENT_SIGNAL,
+      }),
+    })
+  }
+
+  // 2. 根路径语言协商（支持 Accept: text/markdown 直出）
   if (path === '/') {
+    const lang = negotiateLang(req)
+    if (wantsMarkdown(req)) {
+      return markdownResponse(hubMarkdown(lang), lang, `/${lang}/`, 'Accept, Accept-Language, Cookie')
+    }
     return new Response(null, {
       status: 302,
-      headers: headers({ Location: `/${negotiateLang(req)}/`, Vary: 'Accept-Language, Cookie' }),
+      headers: headers({
+        Location: `/${lang}/`,
+        Vary: 'Accept, Accept-Language, Cookie',
+        'Content-Signal': CONTENT_SIGNAL,
+        Link: DISCOVERY_LINKS.join(', '),
+      }),
     })
   }
 
@@ -1114,7 +1158,7 @@ async function handle(req, env, ctx) {
           md: `${entryPath(lang, game, kind, id)}.md`,
         }),
         page,
-      }), 200, { lang, varyAccept: true })
+      }), 200, { lang, varyAccept: true, extraLinks: [`<${entryPath(lang, game, kind, id)}.md>; rel="alternate"; type="text/markdown"`] })
     }, { variant: asMd ? 'md' : '', varyAccept: !isFrag })
   }
 
