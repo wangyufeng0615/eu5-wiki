@@ -232,9 +232,10 @@ def main():
     disallow_maps = "\n".join(f"Disallow: /{l}/eu5/map/\nDisallow: /{l}/map/" for l in LANG_CODES)
     write_text(
         os.path.join(PUB, "robots.txt"),
-        "User-agent: GPTBot\nUser-agent: meta-externalagent\nUser-agent: Bytespider\nUser-agent: CCBot\n"
+        "# Search engines, AI crawlers, and AI agents are welcome!\n"
+        "# Clean Markdown copies are available at <article-url>.md or via Accept: text/markdown.\n"
         "User-agent: SemrushBot\nUser-agent: AhrefsBot\nUser-agent: MJ12bot\nUser-agent: DotBot\nDisallow: /\n\n"
-        f"User-agent: *\nAllow: /\n{disallow_maps}\nDisallow: /*.md$\n\n"
+        f"User-agent: *\nAllow: /\n{disallow_maps}\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n",
     )
 
@@ -255,7 +256,7 @@ def main():
 - CK3: {SITE}/{{lang}}/ck3/{{kind}}/{{id}}  (15 kinds: empire, kingdom, duchy, county, barony, character, house, culture, heritage, language, holy_site, project, titular titles)
 - Victoria 3: {SITE}/{{lang}}/v3/{{kind}}/{{id}}  (13 kinds: region, state, hub, starting_country, formable_country, other_country, character, trait, company, good, monument, culture, religion)
 - Category indexes (every entry linked, server-rendered): {SITE}/{{lang}}/{{game}}/list/{{kind}}
-- Plain Markdown copy of any article: append `.md` to the article URL. It is meant for on-demand reading; robots.txt asks bulk crawlers to skip these copies because the HTML pages carry the same text.
+- **AI Agent & Markdown access (recommended)**: Append `.md` to any article URL, OR send `Accept: text/markdown` to any article, game portal, or hub URL to receive clean, token-efficient Markdown directly (with `x-markdown-tokens` header). AI crawlers and agents are explicitly welcomed.
 - Changelogs across all 6 mods: {SITE}/{{lang}}/changelog
 
 ## Example Pages

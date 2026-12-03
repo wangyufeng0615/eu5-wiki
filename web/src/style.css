@@ -553,3 +553,19 @@ html[lang="fr"], html[lang="de"], html[lang="es"], html[lang="pt-BR"], html[lang
   padding: 4px 10px;
   font-size: 12.5px;
 }
+
+/* ===== 移动端阅读与触控优化（覆盖 75% 手机端访客） ===== */
+@media (max-width: 640px) {
+  .top-in { gap: 6px 10px; padding: 8px 12px; }
+  #games { flex-wrap: wrap; gap: 4px; }
+  #games a { padding: 6px 9px; font-size: 13px; }
+  #nav { gap: 12px; }
+  #nav a { padding: 6px 0; }
+  .article h1 { font-size: 28px; }
+  .text p { font-size: 16px; line-height: 1.75; }
+  #slot-map { height: 54vh; min-height: 340px; }
+  .layerbar button { padding: 6px 11px; font-size: 13px; }
+  .gcard { padding: 14px; }
+  .gc-mods li { flex-direction: column; gap: 2px; }
+  .en-btn { width: 100%; justify-content: center; padding: 8px 12px; }
+}

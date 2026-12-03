@@ -188,6 +188,24 @@ const checks = [
     }
     const llms = await get('/llms.txt')
     assert.ok(llms.text.includes('/en/eu5/location/paris'), 'llms.txt uses /eu5/ paths')
+    // AI 友好度与缓存头校验：robots 放行 AI 爬虫与 .md、Accept: text/markdown 内容协商、ETag 304 与 301 缓存
+    const robots = await get('/robots.txt')
+    assert.ok(!robots.text.includes('GPTBot') && !robots.text.includes('ClaudeBot') && !robots.text.includes('*.md'), 'robots.txt welcomes AI crawlers & .md')
+    const mdNeg = await get('/en/eu5/location/paris', { headers: { Accept: 'text/markdown' } })
+    assert.equal(mdNeg.status, 200)
+    assert.ok((mdNeg.headers.get('content-type') || '').includes('text/markdown'), 'Accept: text/markdown returns markdown')
+    assert.ok(Number(mdNeg.headers.get('x-markdown-tokens')) > 10, 'x-markdown-tokens header present')
+    assert.ok((mdNeg.headers.get('vary') || '').toLowerCase().includes('accept'), 'Vary: Accept present')
+    const hubMd = await get('/en/', { headers: { Accept: 'text/markdown' } })
+    assert.equal(hubMd.status, 200)
+    assert.ok((hubMd.headers.get('content-type') || '').includes('text/markdown') && hubMd.text.includes('Europa Universalis V'))
+    const etag = art.headers.get('etag')
+    assert.ok(etag, 'ETag present on article')
+    const r304 = await get('/en/eu5/location/paris', { headers: { 'If-None-Match': etag } })
+    assert.equal(r304.status, 304, 'If-None-Match returns 304')
+    const r301 = await get('/en/location/paris')
+    assert.equal(r301.status, 301)
+    assert.ok((r301.headers.get('cache-control') || '').includes('max-age=86400'), '301 redirects carry Cache-Control')
   },
 ]
 

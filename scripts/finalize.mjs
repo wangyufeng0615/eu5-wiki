@@ -101,7 +101,11 @@ writeFileSync(join(DIST, '_headers'), `/*
 /glyphs/*
   Cache-Control: public, max-age=2592000
 /sitemaps/*
-  Cache-Control: public, max-age=86400
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/robots.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
+/llms.txt
+  Cache-Control: public, max-age=3600, s-maxage=86400
 /shell.html
   X-Robots-Tag: noindex
   Cache-Control: no-cache

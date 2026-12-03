@@ -65,26 +65,60 @@ const SECURITY = {
 
 const headers = (extra = {}) => ({ ...SECURITY, ...extra })
 
-function html(body, status = 200, { lang = 'zh', cache = true } = {}) {
+const PAGE_CC = 'public, max-age=1800, s-maxage=86400, stale-while-revalidate=604800'
+const REDIR_CC = 'public, max-age=86400, s-maxage=604800'
+const PAGE_ETAG = `W/"${BUILD.id}"`
+
+function wantsMarkdown(req) {
+  const a = (req.headers.get('Accept') || '').toLowerCase()
+  if (!a.includes('text/markdown')) return false
+  if (!a.includes('text/html')) return true
+  return a.indexOf('text/markdown') < a.indexOf('text/html')
+}
+
+function redirect301(location) {
+  return new Response(null, {
+    status: 301,
+    headers: headers({ Location: location, 'Cache-Control': REDIR_CC }),
+  })
+}
+
+function html(body, status = 200, { lang = 'zh', cache = true, varyAccept = false } = {}) {
+  const info = LANG_MAP[lang] || LANG_MAP.en
+  const extra = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Language': info.bcp47,
+    'Cache-Control': cache ? PAGE_CC : 'no-store',
+  }
+  if (cache) extra.ETag = PAGE_ETAG
+  if (varyAccept) extra.Vary = 'Accept'
+  return new Response(body, { status, headers: headers(extra) })
+}
+
+function markdownResponse(body, lang, canonicalPath) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   return new Response(body, {
-    status,
+    status: 200,
     headers: headers({
-      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Type': 'text/markdown; charset=utf-8',
+      'Cache-Control': PAGE_CC,
+      ETag: PAGE_ETAG,
+      Vary: 'Accept',
       'Content-Language': info.bcp47,
-      'Cache-Control': cache ? 'public, max-age=300, stale-while-revalidate=86400' : 'no-store',
+      Link: `<${SITE}${canonicalPath}>; rel="canonical"`,
+      'X-Robots-Tag': 'noindex',
+      'x-markdown-tokens': String(Math.max(1, Math.round(body.length / 4))),
     }),
   })
 }
 
 function fragJson(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: headers({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': status === 200 ? 'public, max-age=300, stale-while-revalidate=86400' : 'no-store',
-    }),
-  })
+  const extra = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': status === 200 ? PAGE_CC : 'no-store',
+  }
+  if (status === 200) extra.ETag = PAGE_ETAG
+  return new Response(JSON.stringify(payload), { status, headers: headers(extra) })
 }
 
 function negotiateLang(req) {
@@ -130,10 +164,24 @@ async function shell(env, origin) {
   return shellCache
 }
 
+const SHARD_LRU = new Map()
+const MAX_SHARD_LRU = 48
+
 async function fetchJson(env, origin, rel) {
+  if (SHARD_LRU.has(rel)) {
+    const val = SHARD_LRU.get(rel)
+    SHARD_LRU.delete(rel)
+    SHARD_LRU.set(rel, val)
+    return val
+  }
   const r = await env.ASSETS.fetch(new Request(`${origin}${BUILD.data}/${rel}`))
   if (!r.ok) return null
-  return r.json()
+  const data = await r.json()
+  if (rel.startsWith('m/') || rel.startsWith('tx/') || rel.startsWith('portal/')) {
+    SHARD_LRU.set(rel, data)
+    if (SHARD_LRU.size > MAX_SHARD_LRU) SHARD_LRU.delete(SHARD_LRU.keys().next().value)
+  }
+  return data
 }
 
 async function entryData(env, origin, game, kind, id, lang) {
@@ -478,6 +526,53 @@ function listJsonLd(game, kind, lang, title, desc, total, path) {
   }
 }
 
+function hubMarkdown(lang) {
+  const t = ui(lang)
+  const lines = [`# ${t.site}`, '', t.siteDesc, '', `Total entries: ${BUILD.total.toLocaleString('en-US')}`, '']
+  for (const gid of GAME_LIST) {
+    const g = GAMES[gid]
+    const info = BUILD.games[gid]
+    lines.push(`## ${gameName(gid, lang)} (${info.total.toLocaleString('en-US')})`, '')
+    lines.push(`- Home: ${SITE}${gameHomePath(lang, gid)}`)
+    lines.push(`- Index: ${SITE}${listPath(lang, gid, g.defaultKind)}`)
+    for (const mid of g.mods) {
+      lines.push(`- Mod: ${modName(mid, lang)} (https://steamcommunity.com/sharedfiles/filedetails/?id=${mid})`)
+    }
+    lines.push('')
+  }
+  lines.push(`- Changelog: ${SITE}/${lang}/changelog`, `- AI Agent Guide: ${SITE}/llms.txt`)
+  return lines.join('\n')
+}
+
+function portalMarkdown(game, portalData, lang) {
+  const t = ui(lang)
+  const g = GAMES[game]
+  const info = BUILD.games[game]
+  const lines = [
+    `# ${gameName(game, lang)}`,
+    '',
+    game === 'eu5' ? t.eu5Lead(info.total) : t.portalLead(gameName(game, lang), info.total, GAME_LANGS[game].length),
+    '',
+    '## Categories',
+    '',
+  ]
+  for (const k of g.kinds) {
+    const cnt = info.counts[k]
+    if (!cnt) continue
+    lines.push(`- [${kindLabel(k, lang)}](${SITE}${listPath(lang, game, k)}) (${cnt.toLocaleString('en-US')})`)
+    const feats = portalData?.featured?.[k] || []
+    if (feats.length) {
+      const fLinks = feats.slice(0, 6).map(([eid, enN, zhN]) => `[${pickPair(enN, zhN, lang)}](${SITE}${entryPath(lang, game, k, eid)})`).join(', ')
+      lines.push(`  - Featured: ${fLinks}`)
+    }
+  }
+  lines.push('', '## Mods on Steam Workshop', '')
+  for (const mid of g.mods) {
+    lines.push(`- ${modName(mid, lang)}: https://steamcommunity.com/sharedfiles/filedetails/?id=${mid}`)
+  }
+  return lines.join('\n')
+}
+
 // 四作总门户首页（/{lang}/）：轻量极速、对称布局、让版式本身说明一切
 function hubHomeHtml(lang) {
   const t = ui(lang)
@@ -692,15 +787,32 @@ async function packedAsset(req, env, origin, assetPath, contentType, { brOnly = 
   })
 }
 
-async function respond(req, env, ctx, make) {
+async function respond(req, env, ctx, make, { variant = '', varyAccept = false } = {}) {
+  const inm = req.headers.get('If-None-Match')
+  if ((req.method === 'GET' || req.method === 'HEAD') && inm && inm.includes(BUILD.id)) {
+    const h = { ETag: PAGE_ETAG, 'Cache-Control': PAGE_CC, 'X-Cache': '304' }
+    if (varyAccept) h.Vary = 'Accept'
+    return new Response(null, { status: 304, headers: headers(h) })
+  }
   const cache = caches.default
-  const key = new Request(`${req.url}${req.url.includes('?') ? '&' : '?'}__v=${BUILD.id}`)
+  const sep = req.url.includes('?') ? '&' : '?'
+  const key = new Request(`${req.url}${sep}__v=${BUILD.id}${variant ? `&__m=${variant}` : ''}`)
   if (req.method === 'GET') {
     const hit = await cache.match(key)
-    if (hit) return hit
+    if (hit) {
+      const out = new Response(hit.body, hit)
+      out.headers.set('X-Cache', 'HIT')
+      return out
+    }
   }
   const res = await make()
-  if (req.method === 'GET' && res.status === 200) ctx.waitUntil(cache.put(key, res.clone()))
+  if (req.method === 'GET' && res.status === 200) {
+    const toStore = res.clone()
+    ctx.waitUntil(cache.put(key, toStore))
+    const out = new Response(res.body, res)
+    out.headers.set('X-Cache', 'MISS')
+    return out
+  }
   return res
 }
 
@@ -810,17 +922,19 @@ async function handle(req, env, ctx) {
   if (LANG_SET.has(lang) && !path.includes('//')) {
     const isHome = segs.length === 1 || (segs.length === 2 && GAME_LIST.includes(segs[1]))
     const want = isHome ? `/${segs.join('/')}/` : path.replace(/\/+$/, '')
-    if (want !== path) return Response.redirect(`${origin}${want}${url.search}`, 301)
+    if (want !== path) return redirect301(`${origin}${want}${url.search}`)
   }
   if (!LANG_SET.has(lang)) return notFound(env, origin, negotiateLang(req), isFrag)
   const parts = segs.slice(1)
   const t = ui(lang)
 
-  if (parts[0] === '_map' && parts[1] === 'pick') return handleMapPick(env, origin, url, lang)
+  if (parts[0] === '_map' && parts[1] === 'pick') return respond(req, env, ctx, () => handleMapPick(env, origin, url, lang))
 
-  // 3. 四作总首页（/{lang}/）
+  // 3. 四作总首页（/{lang}/，支持 Accept: text/markdown）
   if (parts.length === 0) {
+    const asMd = !isFrag && wantsMarkdown(req)
     return respond(req, env, ctx, async () => {
+      if (asMd) return markdownResponse(hubMarkdown(lang), lang, `/${lang}/`)
       const title = t.site
       const page = hubHomeHtml(lang)
       if (isFrag) return fragJson({ title, game: '', activeSection: '', html: page })
@@ -830,8 +944,8 @@ async function handle(req, env, ctx) {
         lang, game: '', path: `/${lang}/`, title,
         head: headTags({ lang, title, desc, path: `/${lang}/`, ld: homeJsonLd(lang, desc), ogType: 'website' }),
         page,
-      }), 200, { lang })
-    })
+      }), 200, { lang, varyAccept: true })
+    }, { variant: asMd ? 'md' : '', varyAccept: !isFrag })
   }
 
   // 4. 全局更新日志
@@ -869,16 +983,18 @@ async function handle(req, env, ctx) {
   // 5. 旧 EU5 无前缀链接 301 永久重定向至 /{lang}/eu5/...（零断链）
   if (parts[0] === 'map' || parts[0] === 'list' || EU5_KINDS.has(parts[0])) {
     const dest = `/${lang}/eu5/${parts.join('/')}`
-    return Response.redirect(`${origin}${dest}${url.search}`, 301)
+    return redirect301(`${origin}${dest}${url.search}`)
   }
 
   if (!GAME_LIST.includes(parts[0])) return notFound(env, origin, lang, isFrag)
   const game = parts[0]
   const sub = parts.slice(1)
 
-  // 6a. EU5 独立首页与交互地图（/{lang}/eu5/ 与 /{lang}/eu5/map/...）
+  // 6a. EU5 独立首页与交互地图（/{lang}/eu5/ 与 /{lang}/eu5/map/...，支持 Accept: text/markdown）
   if (game === 'eu5' && (sub.length === 0 || (sub[0] === 'map' && sub.length <= 3))) {
+    const asMd = sub.length === 0 && !isFrag && wantsMarkdown(req)
     return respond(req, env, ctx, async () => {
+      if (asMd) return markdownResponse(portalMarkdown('eu5', null, lang), lang, `/${lang}/eu5/`)
       const title = `${t.homeTitle} - ${t.site}`
       const page = eu5HomeHtml(lang)
       if (isFrag) return fragJson({ title, game: 'eu5', activeSection: '', html: page })
@@ -892,15 +1008,17 @@ async function handle(req, env, ctx) {
           ogType: 'website',
         }),
         page,
-      }), 200, { lang })
-    })
+      }), 200, { lang, varyAccept: sub.length === 0 })
+    }, { variant: asMd ? 'md' : '', varyAccept: sub.length === 0 && !isFrag })
   }
 
-  // 6b. EU4 / CK3 / V3 门户页
+  // 6b. EU4 / CK3 / V3 门户页（支持 Accept: text/markdown）
   if (game !== 'eu5' && sub.length === 0) {
+    const asMd = !isFrag && wantsMarkdown(req)
     return respond(req, env, ctx, async () => {
       const portalData = await fetchJson(env, origin, `portal/${game}.json`)
       if (!portalData) return notFound(env, origin, lang, isFrag)
+      if (asMd) return markdownResponse(portalMarkdown(game, portalData, lang), lang, gameHomePath(lang, game))
       const gName = gameName(game, lang)
       const pTitle = t.portalTitle ? t.portalTitle(gName) : gName
       const title = `${pTitle} - ${t.site}`
@@ -915,13 +1033,13 @@ async function handle(req, env, ctx) {
           lang, game, title, desc, path: gameHomePath(lang, game),
           ld: portalJsonLd(game, lang, pTitle, desc, total), ogType: 'website',
         }), page,
-      }), 200, { lang })
-    })
+      }), 200, { lang, varyAccept: true })
+    }, { variant: asMd ? 'md' : '', varyAccept: !isFrag })
   }
 
   // 6c. 索引列表页
   if (sub[0] === 'list') {
-    if (sub.length === 1) return Response.redirect(`${origin}${listPath(lang, game, GAMES[game].defaultKind)}`, 301)
+    if (sub.length === 1) return redirect301(`${origin}${listPath(lang, game, GAMES[game].defaultKind)}`)
     const kind = sub[1]
     if (sub.length === 2 && GAMES[game].kinds.includes(kind) && BUILD.games[game].counts[kind]) {
       return respond(req, env, ctx, async () => {
@@ -968,26 +1086,20 @@ async function handle(req, env, ctx) {
     return respond(req, env, ctx, async () => {
       const entry = await entryData(env, origin, game, kind, id, lang)
       if (!entry) return new Response('Not Found', { status: 404, headers: headers({ 'Content-Type': 'text/plain; charset=utf-8' }) })
-      return new Response(articleMarkdown(entry, game, kind, id, lang), {
-        headers: headers({
-          'Content-Type': 'text/markdown; charset=utf-8',
-          'Cache-Control': 'public, max-age=300',
-          'Content-Language': LANG_MAP[lang].bcp47,
-          Link: `<${SITE}${entryPath(lang, game, kind, id)}>; rel="canonical"`,
-          'X-Robots-Tag': 'noindex',
-        }),
-      })
+      return markdownResponse(articleMarkdown(entry, game, kind, id, lang), lang, entryPath(lang, game, kind, id))
     })
   }
 
-  // 6e. 条目正文页
+  // 6e. 条目正文页（支持 Accept: text/markdown 内容协商）
   if (sub.length === 2 && GAMES[game].kinds.includes(sub[0])) {
     const kind = sub[0]
     const id = safeDecode(sub[1])
     if (!ID_RE.test(id)) return notFound(env, origin, lang, isFrag)
+    const asMd = !isFrag && wantsMarkdown(req)
     return respond(req, env, ctx, async () => {
       const entry = await entryData(env, origin, game, kind, id, lang)
       if (!entry) return notFound(env, origin, lang, isFrag)
+      if (asMd) return markdownResponse(articleMarkdown(entry, game, kind, id, lang), lang, entryPath(lang, game, kind, id))
       const title = `${entry.name} - ${gameName(game, lang)} ${kindLabel(kind, lang)} - ${t.site}`
       const page = articleHtml(entry, game, kind, id, lang)
       if (isFrag) return fragJson({ title, game, activeSection: '', html: page })
@@ -1002,8 +1114,8 @@ async function handle(req, env, ctx) {
           md: `${entryPath(lang, game, kind, id)}.md`,
         }),
         page,
-      }), 200, { lang })
-    })
+      }), 200, { lang, varyAccept: true })
+    }, { variant: asMd ? 'md' : '', varyAccept: !isFrag })
   }
 
   return notFound(env, origin, lang, isFrag)

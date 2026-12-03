@@ -15,5 +15,5 @@
   "routes": [
     { "pattern": "lore.wangyufeng.org", "custom_domain": true }
   ],
-  "observability": { "enabled": true, "head_sampling_rate": 0.1 }
+  "observability": { "enabled": true, "head_sampling_rate": 0.25 }
 }
