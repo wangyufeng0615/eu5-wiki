@@ -362,16 +362,23 @@ function articleHtml(entry, game, kind, id, lang) {
 
   const modId = meta.mod
   const mTitle = modName(modId, lang)
+  const wsUrl = `https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}`
   const collLink = game === 'eu5'
     ? ` · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${GAMES.eu5.collection}" target="_blank" rel="noopener">${esc(t.collection)}</a>`
     : ''
-  const foot = `<footer class="art-foot">${esc(t.from)}${colon(lang)}<strong>${esc(mTitle)}</strong> · <a href="https://steamcommunity.com/sharedfiles/filedetails/?id=${modId}" target="_blank" rel="noopener">${esc(t.workshop)}</a>${collLink}</footer>`
+  const editIcon = '<svg class="en-ico" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7.5 15.5l-4 1 1-4 9-9Z"/></svg>'
+  const notice = `<aside class="edit-notice" role="note">`
+    + `<div class="en-body">${editIcon}<p>${esc(t.editNotice)}</p></div>`
+    + `<a class="en-btn" href="${wsUrl}" target="_blank" rel="noopener">${esc(t.editNoticeBtn)} ↗</a>`
+    + `</aside>`
+  const foot = `<footer class="art-foot">${esc(t.from)}${colon(lang)}<strong>${esc(mTitle)}</strong> · <a href="${wsUrl}" target="_blank" rel="noopener">${esc(t.workshop)}</a>${collLink}</footer>`
 
   return `<article class="article">`
     + `<nav class="crumbs" aria-label="breadcrumb">${crumbs.join('')}</nav>`
     + `<h1>${esc(name)}</h1>${sub}`
     + (isFallback ? fallbackBannerHtml(game, lang) : '')
     + `<div class="art">${infobox}<div class="text">${body}${rels}${comm}${sources}</div></div>`
+    + notice
     + foot
     + `</article>`
 }
@@ -725,10 +732,18 @@ async function handleMapPick(env, origin, url, lang) {
     culId ? entryData(env, origin, 'eu5', 'culture', culId, lang).catch(() => null) : null,
     relId ? entryData(env, origin, 'eu5', 'religion', relId, lang).catch(() => null) : null,
   ])
+  const t = ui(lang)
+  const wsUrl = `https://steamcommunity.com/sharedfiles/filedetails/?id=${locE.meta?.mod || '3830305546'}`
+  const editIcon = '<svg class="en-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7.5 15.5l-4 1 1-4 9-9Z"/></svg>'
+  const pickNotice = `<aside class="edit-notice compact" role="note">`
+    + `<div class="en-body">${editIcon}<p>${esc(t.editNotice)}</p></div>`
+    + `<a class="en-btn" href="${wsUrl}" target="_blank" rel="noopener">${esc(t.editNoticeBtn)} ↗</a>`
+    + `</aside>`
   const fullHtml = panelCardHtml('location', id, locE, lang)
     + panelCardHtml('country', owTag, owE, lang)
     + panelCardHtml('culture', culId, cuE, lang)
     + panelCardHtml('religion', relId, reE, lang)
+    + pickNotice
   return Response.json(
     { id, idx, html: fullHtml },
     { headers: headers({ 'Cache-Control': 'public, max-age=86400' }) },

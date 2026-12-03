@@ -475,3 +475,81 @@ html[lang="fr"], html[lang="de"], html[lang="es"], html[lang="pt-BR"], html[lang
 @media (max-width: 820px) {
   .game-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== 词条页纠错与改进反馈提示 ===== */
+.edit-notice {
+  clear: both;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 28px;
+  padding: 13px 16px;
+  background: #f4f7fc;
+  border: 1px solid #d4e0f4;
+  border-left: 3.5px solid var(--link);
+  border-radius: 3px;
+}
+.en-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.en-ico {
+  flex: none;
+  margin-top: 2px;
+  color: var(--link);
+}
+.edit-notice p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+.en-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 6px 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--link);
+  background: #fff;
+  border: 1px solid #b5c9ec;
+  border-radius: 3px;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.en-btn:hover {
+  background: var(--link);
+  border-color: var(--link);
+  color: #fff;
+  text-decoration: none;
+}
+.edit-notice + .art-foot {
+  margin-top: 16px;
+}
+@media (max-width: 720px) {
+  .edit-notice {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 14px;
+  }
+}
+
+.edit-notice.compact {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+}
+.edit-notice.compact p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.edit-notice.compact .en-btn {
+  padding: 4px 10px;
+  font-size: 12.5px;
+}

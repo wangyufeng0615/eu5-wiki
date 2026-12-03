@@ -64,6 +64,7 @@ const checks = [
       assert.ok(!r.text.includes('#TOOLTIP:'), `no tooltip leak in paris ${lang}`)
       assert.ok(r.text.includes(`/${lang}/eu5/country/FRA`), `paris infobox links to /${lang}/eu5/country/FRA`)
       assert.ok(r.text.includes(`/${lang}/eu5/map/location/paris`), `paris map link uses /eu5/map/`)
+      assert.ok(r.text.includes('class="edit-notice"'), `edit notice in paris ${lang}`)
     }
     const r2 = await get('/en/eu5/location/aabenraa')
     assert.equal(r2.status, 200)
@@ -76,7 +77,7 @@ const checks = [
     assert.ok(p.text.includes('3833082096'))
     const prov = await get('/zh/eu4/province/183')
     assert.equal(prov.status, 200)
-    assert.ok(prov.text.includes('/zh/eu4/province/'))
+    assert.ok(prov.text.includes('/zh/eu4/province/') && prov.text.includes('class="edit-notice"'))
     const wonder = await get('/en/eu4/wonder/afaq_khoja_mausoleum')
     assert.equal(wonder.status, 200)
     assert.ok(wonder.text.includes('/en/eu4/province/739'))
@@ -92,7 +93,7 @@ const checks = [
     for (const lang of ['zh', 'en', 'fr', 'ru', 'ko']) {
       const r = await get(`/${lang}/ck3/county/c_roma`)
       assert.equal(r.status, 200, `ck3 c_roma ${lang}`)
-      assert.ok(!r.text.includes('[GetTitleByKey'))
+      assert.ok(!r.text.includes('[GetTitleByKey') && r.text.includes('class="edit-notice"'))
     }
     const fb = await get('/pt/ck3/county/c_roma')
     assert.equal(fb.status, 200)
@@ -106,7 +107,7 @@ const checks = [
     for (const lang of ['zh', 'en', 'de', 'es', 'tr', 'ja']) {
       const r = await get(`/${lang}/v3/monument/building_cristo_redentor`)
       assert.equal(r.status, 200, `v3 monument ${lang}`)
-      assert.ok(!r.text.includes('[GetReligion'))
+      assert.ok(!r.text.includes('[GetReligion') && r.text.includes('class="edit-notice"'))
     }
     const r2 = await get('/zh/v3/monument/building_cristo_redentor')
     assert.ok(r2.text.includes('/zh/v3/religion/catholic'))

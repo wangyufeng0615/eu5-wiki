@@ -574,7 +574,12 @@ async function initEu5Map() {
         + `<h2><a href="${entryPath(LANG, 'eu5', kind, eid)}">${esc(e.name)}</a></h2>`
         + `<div class="text">${body}</div></section>`
     }
-    insp.innerHTML = card('location', id, locE) + card('country', owTag, owE) + card('culture', culId, cuE) + card('religion', relId, reE)
+    const wsUrl = `https://steamcommunity.com/sharedfiles/filedetails/?id=${locE?.meta?.mod || '3830305546'}`
+    const pickNotice = `<aside class="edit-notice compact" role="note">`
+      + `<div class="en-body"><svg class="en-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7.5 15.5l-4 1 1-4 9-9Z"/></svg><p>${esc(T.editNotice)}</p></div>`
+      + `<a class="en-btn" href="${wsUrl}" target="_blank" rel="noopener">${esc(T.editNoticeBtn)} ↗</a>`
+      + `</aside>`
+    insp.innerHTML = card('location', id, locE) + card('country', owTag, owE) + card('culture', culId, cuE) + card('religion', relId, reE) + pickNotice
     insp.parentElement.scrollTop = 0
   }
 
