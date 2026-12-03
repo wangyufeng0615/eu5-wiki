@@ -9,6 +9,7 @@
 //  - 旧 EU5 无前缀链接（/{lang}/{eu5_kind}/{id}、/{lang}/list/...、/{lang}/map/...）一律 301 永久重定向至 /{lang}/eu5/...
 import { BUILD } from './build-info.js'
 import { pickCoordinates, pickLocation } from './map-pick.js'
+import { handleSuggestionsApi } from './suggestions.js'
 import {
   SITE, LANGS, LANG_CODES, LANG_SET, LANG_MAP, GAME_LANGS, GAME_LIST, GAMES, MODS,
   ui, kindLabel, fieldLabel, relLabel, gameName, gameShort, modName,
@@ -900,6 +901,7 @@ async function handle(req, env, ctx) {
       headers: headers({ Location: `${SITE}${dest}${url.search}`, 'Cache-Control': 'public, max-age=86400' }),
     })
   }
+  if (path.startsWith('/_api/')) return handleSuggestionsApi(req, env, ctx)
   const isFrag = url.searchParams.get('frag') === '1'
 
   // 1. 预压缩静态数据文件与双层矢量瓦片
