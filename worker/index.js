@@ -29,6 +29,7 @@ const TBL_RE = /^tbl\/(eu5|eu4|ck3|v3)\/([a-z_]+)\.json$/
 const EU5_KINDS = new Set(GAMES.eu5.kinds)
 
 const AUTHOR = { '@type': 'Person', name: 'H2O (Wang Yufeng)', url: 'https://wangyufeng.org/' }
+const PUBLISHER = { '@type': 'Organization', name: "H2O's Paradox Mod Wiki", url: `${SITE}/`, logo: { '@type': 'ImageObject', url: `${SITE}/og.jpg` } }
 const GAME_SCHEMA = {
   eu5: { '@type': 'VideoGame', name: 'Europa Universalis V', alternateName: ['EU5', '欧陆风云5'], publisher: { '@type': 'Organization', name: 'Paradox Interactive' } },
   eu4: { '@type': 'VideoGame', name: 'Europa Universalis IV', alternateName: ['EU4', '欧陆风云4'], publisher: { '@type': 'Organization', name: 'Paradox Interactive' } },
@@ -141,6 +142,7 @@ function fragJson(payload, status = 200) {
   const extra = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': status === 200 ? PAGE_CC : 'no-store',
+    'X-Robots-Tag': 'noindex',
   }
   if (status === 200) extra.ETag = PAGE_ETAG
   return new Response(JSON.stringify(payload), { status, headers: headers(extra) })
@@ -294,26 +296,27 @@ function homeJsonLd(lang, desc) {
       {
         '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/${lang}/`, name: ui(lang).site,
         alternateName: names.filter((n) => n !== ui(lang).site), description: desc, inLanguage: info.bcp47,
-        author: AUTHOR, about: GAME_LIST.map((g) => GAME_SCHEMA[g]),
+        author: AUTHOR, publisher: PUBLISHER, about: GAME_LIST.map((g) => GAME_SCHEMA[g]),
       },
     ],
   }
 }
 
-function headTags({ lang, title, desc, path, game = null, ld = null, md = null, ogType = null }) {
+function headTags({ lang, title, desc, path, game = null, ld = null, md = null, ogType = null, noindex = false, canonicalPath: canonOverride = null, altLangs: altOverride = null }) {
   const info = LANG_MAP[lang] || LANG_MAP.en
   const t = ui(lang)
   const rest = path.replace(/^\/[a-z]{2}/, '') || '/'
   const eff = game ? effectiveLang(game, lang) : lang
-  const canonicalPath = game && eff !== lang ? `/${eff}${rest}` : path
+  const isNoindex = noindex || Boolean(game && eff !== lang)
+  const canonicalPath = canonOverride || (game && eff !== lang ? `/${eff}${rest}` : path)
   const canonical = `${SITE}${canonicalPath}`
-  const altLangs = game ? GAME_LANGS[game] : LANG_CODES
-  const alts = altLangs.map((l) => `<link rel="alternate" hreflang="${LANG_MAP[l].bcp47}" href="${SITE}/${l}${rest}" />`).join('')
-  const xdef = `<link rel="alternate" hreflang="x-default" href="${SITE}/en${rest}" />`
+  const altLangs = altOverride || (game ? GAME_LANGS[game] : LANG_CODES)
+  const alts = isNoindex ? '' : altLangs.map((l) => `<link rel="alternate" hreflang="${LANG_MAP[l].bcp47}" href="${SITE}/${l}${rest}" />`).join('')
+  const xdef = isNoindex ? '' : `<link rel="alternate" hreflang="x-default" href="${SITE}/en${rest}" />`
   const og = [
     `<meta name="description" content="${esc(desc)}" />`,
     `<link rel="canonical" href="${canonical}" />`,
-    alts, xdef,
+    ...(alts ? [alts, xdef] : []),
     `<meta property="og:type" content="${ogType || (ld ? 'article' : 'website')}" />`,
     `<meta property="og:site_name" content="${esc(t.site)}" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
@@ -329,7 +332,7 @@ function headTags({ lang, title, desc, path, game = null, ld = null, md = null, 
     `<meta name="twitter:description" content="${esc(desc)}" />`,
     `<meta name="twitter:image" content="${SITE}/og.jpg" />`,
   ]
-  if (game && eff !== lang) og.push('<meta name="robots" content="noindex, follow" />')
+  if (isNoindex) og.push('<meta name="robots" content="noindex, follow" />')
   if (md) og.push(`<link rel="alternate" type="text/markdown" href="${SITE}${md}" />`)
   if (ld) og.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`)
   return og.join('')
@@ -350,7 +353,7 @@ function staticLocatorHtml(geo, lang, kind, id, name) {
   const size = 768
   const bx = Math.round(138 - u * size)
   const by = Math.round(78 - v * size)
-  return `<a class="loc-mini" href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}" title="${esc(name)}" style="background-image:url(${BUILD.data}/overview.webp);background-size:${size}px ${size}px;background-position:${bx}px ${by}px"><span class="loc-pin"></span></a>`
+  return `<a class="loc-mini" rel="nofollow" href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}" title="${esc(name)}" style="background-image:url(${BUILD.data}/overview.webp);background-size:${size}px ${size}px;background-position:${bx}px ${by}px"><span class="loc-pin"></span></a>`
 }
 
 function sourceOf(s) {
@@ -403,7 +406,7 @@ function articleHtml(entry, game, kind, id, lang) {
 
   const locator = (game === 'eu5' && meta.g) ? staticLocatorHtml(meta.g, lang, kind, id, name) : ''
   const onMap = (game === 'eu5' && ['location', 'country', 'culture', 'religion'].includes(kind))
-    ? `<div class="ib-act"><a href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}">${esc(t.onMap)}</a></div>`
+    ? `<div class="ib-act"><a rel="nofollow" href="/${lang}/eu5/map/${kind}/${encodeURIComponent(id)}">${esc(t.onMap)}</a></div>`
     : ''
   const infobox = (rows || locator || onMap)
     ? `<aside class="infobox"><div class="ib-title">${esc(name)}</div>${locator}${rows ? `<table>${rows}</table>` : ''}${onMap}</aside>`
@@ -491,10 +494,13 @@ function articleJsonLd(entry, game, kind, id, lang, url, desc) {
     '@graph': [
       {
         '@type': 'Article', headline: name, description: desc, url, inLanguage: info.bcp47,
-        image: `${SITE}/og.jpg`, author: AUTHOR, about: GAME_SCHEMA[game],
+        mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+        image: `${SITE}/og.jpg`, author: AUTHOR, publisher: PUBLISHER,
+        about: meta.wd
+          ? [GAME_SCHEMA[game], { '@type': 'Thing', name, sameAs: `https://www.wikidata.org/wiki/${meta.wd}` }]
+          : GAME_SCHEMA[game],
         isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, name: ui(lang).site, url: `${SITE}/${lang}/` },
         keywords: [gameName(game, lang), kindLabel(kind, lang), ...((lang === 'zh' ? meta.c?.zh : meta.c?.en) || [])].filter(Boolean),
-        ...(meta.wd ? { sameAs: `https://www.wikidata.org/wiki/${meta.wd}` } : {}),
         ...(meta.s?.length ? { citation: meta.s.map(sourceOf).filter(Boolean).slice(0, 10).map((x) => x.url) } : {}),
       },
       { '@type': 'BreadcrumbList', itemListElement: crumbs },
@@ -545,6 +551,29 @@ function listJsonLd(game, kind, lang, title, desc, total, path) {
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: gameName(game, lang), item: gHome },
           { '@type': 'ListItem', position: 2, name: kindLabel(kind, lang), item: url },
+        ],
+      },
+    ],
+  }
+}
+
+function changelogJsonLd(lang, title, desc, total) {
+  const info = LANG_MAP[lang] || LANG_MAP.en
+  const url = `${SITE}/${lang}/changelog`
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage', name: title, description: desc, url, inLanguage: info.bcp47,
+        author: AUTHOR, publisher: PUBLISHER,
+        isPartOf: { '@type': 'WebSite', '@id': `${SITE}/#website`, name: ui(lang).site, url: `${SITE}/${lang}/` },
+        mainEntity: { '@type': 'ItemList', numberOfItems: total },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: ui(lang).site, item: `${SITE}/${lang}/` },
+          { '@type': 'ListItem', position: 2, name: ui(lang).changelog, item: url },
         ],
       },
     ],
@@ -895,7 +924,7 @@ async function handleMapPick(env, origin, url, lang) {
     + pickNotice
   return Response.json(
     { id, idx, ll, html: fullHtml },
-    { headers: headers({ 'Cache-Control': 'public, max-age=86400' }) },
+    { headers: headers({ 'Cache-Control': 'public, max-age=86400', 'X-Robots-Tag': 'noindex' }) },
   )
 }
 
@@ -994,7 +1023,7 @@ async function handle(req, env, ctx) {
     const asMd = !isFrag && wantsMarkdown(req)
     return respond(req, env, ctx, async () => {
       if (asMd) return markdownResponse(hubMarkdown(lang), lang, `/${lang}/`)
-      const title = t.site
+      const title = t.hubTitle || t.site
       const page = hubHomeHtml(lang)
       if (isFrag) return fragJson({ title, game: '', activeSection: '', html: page })
       const tpl = await shell(env, origin)
@@ -1017,9 +1046,17 @@ async function handle(req, env, ctx) {
         const page = changelogListHtml(list, lang)
         if (isFrag) return fragJson({ title, game: '', activeSection: 'changelog', html: page })
         const tpl = await shell(env, origin)
+        const clSupported = lang === 'zh' || lang === 'en'
         return html(fill(tpl, {
           lang, game: '', activeSection: 'changelog', path, title,
-          head: headTags({ lang, title, desc: t.changelogDesc, path }), page,
+          head: headTags({
+            lang, title, desc: t.changelogDesc, path,
+            noindex: !clSupported,
+            canonicalPath: clSupported ? path : '/en/changelog',
+            altLangs: ['zh', 'en'],
+            ld: clSupported ? changelogJsonLd(lang, title, t.changelogDesc, list.length) : null,
+            ogType: 'website',
+          }), page,
         }), 200, { lang })
       }
       const c = list.find((x) => x.id === parts[1])
@@ -1032,9 +1069,10 @@ async function handle(req, env, ctx) {
       const page = changelogHtml(c, lang, pageNum, await r.text())
       if (isFrag) return fragJson({ title, game: c.game || 'eu5', activeSection: 'changelog', html: page })
       const tpl = await shell(env, origin)
+      const clCanon = `/${clLang}/changelog/${c.id}${pageNum > 1 ? `/${pageNum}` : ''}`
       return html(fill(tpl, {
         lang, game: c.game || 'eu5', activeSection: 'changelog', path, title,
-        head: headTags({ lang, title, desc: summary(pickPair(c.summary.en, c.summary.zh, lang)), path }), page,
+        head: headTags({ lang, title, desc: summary(pickPair(c.summary.en, c.summary.zh, lang)), path, noindex: true, canonicalPath: clCanon }), page,
       }), 200, { lang })
     })
   }
@@ -1063,7 +1101,8 @@ async function handle(req, env, ctx) {
         lang, game: 'eu5', path: `/${lang}/eu5/`, title, inline: true,
         head: headTags({
           lang, game: 'eu5', title, desc, path: `/${lang}/eu5/`,
-          ld: portalJsonLd('eu5', lang, t.homeTitle, desc, BUILD.games.eu5.total),
+          noindex: sub[0] === 'map',
+          ld: sub[0] === 'map' ? null : portalJsonLd('eu5', lang, t.homeTitle, desc, BUILD.games.eu5.total),
           ogType: 'website',
         }),
         page,
@@ -1121,7 +1160,7 @@ async function handle(req, env, ctx) {
         }
         const r = await env.ASSETS.fetch(new Request(`${origin}${BUILD.data}/list/${game}/${kind}.${eff}.html`))
         if (!r.ok) return notFound(env, origin, lang, false)
-        const desc = `${gName} · ${kName} (${cnt})`
+        const desc = t.listDesc ? t.listDesc(gName, kName, cnt) : `${gName} · ${kName} (${cnt})`
         const tpl = await shell(env, origin)
         const page = `<article class="article hub" data-list-game="${game}" data-list-kind="${kind}">${header}<div id="table-slot">${await r.text()}</div></article>`
         return html(fill(tpl, {
@@ -1159,7 +1198,7 @@ async function handle(req, env, ctx) {
       const entry = await entryData(env, origin, game, kind, id, lang)
       if (!entry) return notFound(env, origin, lang, isFrag)
       if (asMd) return markdownResponse(articleMarkdown(entry, game, kind, id, lang), lang, entryPath(lang, game, kind, id))
-      const title = `${entry.name} - ${gameName(game, lang)} ${kindLabel(kind, lang)} - ${t.site}`
+      const title = t.articleTitle ? t.articleTitle(entry.name, gameShort(game, lang), gameName(game, lang)) : `${entry.name} - ${gameName(game, lang)} ${kindLabel(kind, lang)} - ${t.site}`
       const page = articleHtml(entry, game, kind, id, lang)
       if (isFrag) return fragJson({ title, game, activeSection: '', html: page })
       const desc = summary(paras(entry.text)[0] || '')

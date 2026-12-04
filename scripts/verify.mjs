@@ -248,6 +248,26 @@ const checks = [
     // 线上旧链接由 Cloudflare 跳转规则在边缘直接 301（不进 Worker，不带 Cache-Control，浏览器按永久跳转默认缓存）；本地走 Worker，须带缓存头
     const rcc = r301.headers.get('cache-control')
     assert.ok(rcc ? rcc.includes('max-age=86400') : live, '301 redirects carry Cache-Control')
+    // SEO & 抓取预算回归校验：精简高点击率标题、changelog 详情与非中英页 noindex、map 深链与内部接口不入索引
+    const hubEn = await get('/en/')
+    assert.ok(/<title>[^<]*EU5[^<]*CK3[^<]*<\/title>/.test(hubEn.text), 'EN hub title includes game keywords')
+    assert.ok(/<title>[^<]*欧陆风云5[^<]*<\/title>/.test(hub.text), 'ZH hub title includes game keywords')
+    assert.ok(/<title>Paris — History &amp; Lore \(EU5\) \| H2O Wiki<\/title>/.test(art.text), 'EN article title concise & high-CTR')
+    assert.ok(art.text.includes('"mainEntityOfPage"') && art.text.includes('"publisher"'), 'Article JSON-LD has mainEntityOfPage & publisher')
+    assert.ok(art.text.includes('rel="nofollow" href="/en/eu5/map/'), 'Map view link carries rel=nofollow')
+    const clKoIdx = await get('/ko/changelog')
+    assert.ok(clKoIdx.text.includes('noindex, follow') && clKoIdx.text.includes('canonical" href="https://lore.wangyufeng.org/en/changelog"'), 'Non-EN/ZH changelog index noindex + canonical to /en/changelog')
+    const clDetail = await get('/zh/changelog/2026-11-26-ancient-cities')
+    assert.ok(clDetail.text.includes('noindex, follow'), 'Changelog detail page is noindex, follow')
+    const mapDeep = await get('/en/eu5/map/paris')
+    assert.ok(mapDeep.text.includes('noindex, follow'), 'EU5 map deep link is noindex, follow')
+    const fragRes = await get('/en/eu5/location/paris?frag=1')
+    assert.equal(fragRes.headers.get('x-robots-tag'), 'noindex', 'frag=1 carries X-Robots-Tag: noindex')
+    const pickHdr = await get('/en/_map/pick?id=paris')
+    assert.equal(pickHdr.headers.get('x-robots-tag'), 'noindex', '_map/pick carries X-Robots-Tag: noindex')
+    const homeSm = await get('/sitemaps/home.xml')
+    assert.ok(homeSm.text.includes('/en/changelog</loc>') && !homeSm.text.includes('/changelog/expanded-') && !homeSm.text.includes('/ko/changelog'), 'home.xml excludes diff details and non-EN/ZH changelogs')
+    assert.ok(robots.text.includes('Disallow: /_api/') && robots.text.includes('Disallow: /*/_map/'), 'robots.txt disallows internal APIs')
   },
 ]
 

@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 from collections import defaultdict
+from datetime import datetime, timezone
 from html import escape as esc
 
 from i18n import GAME_LANGS, GAMES, LANG_CODES, MODS
@@ -174,13 +175,12 @@ def main():
         write_text(os.path.join(sm_dir, name), "\n".join(lines))
         sm_files.append(name)
 
-    # 门户、索引、更新日志
+    # 门户、索引、更新日志总页（仅收录中英 changelog 总页，排除逐条 diff 详情页避免关键词内耗与重复收录）
     hub_urls = []
-    cl_index = os.path.join(DATA, "changelog", "index.json")
-    cl_ids = [c["id"] for c in json.load(open(cl_index, encoding="utf-8"))] if os.path.exists(cl_index) else []
     for lang in LANG_CODES:
         hub_urls.append(f"{SITE}/{lang}/")
-        hub_urls.append(f"{SITE}/{lang}/changelog")
+        if lang in ("zh", "en"):
+            hub_urls.append(f"{SITE}/{lang}/changelog")
         for g in ("eu5", "eu4", "ck3", "v3"):
             if lang not in GAME_LANGS[g]:
                 continue
@@ -190,9 +190,6 @@ def main():
             for k in GAMES[g]["kinds"]:
                 if manifest["games"][g]["counts"].get(k):
                     hub_urls.append(f"{SITE}/{lang}/{pref}list/{k}")
-        if lang in ("zh", "en"):
-            for cid in cl_ids:
-                hub_urls.append(f"{SITE}/{lang}/changelog/{cid}")
     write_urlset("home.xml", hub_urls)
 
     # 每个 (game, lang) 生成 1–3 个分块 sitemap（仅生成该游戏真正支持的语种，杜绝重复内容）
@@ -220,11 +217,12 @@ def main():
             return (2, n)
         return (3, n)
 
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     write_text(
         os.path.join(PUB, "sitemap.xml"),
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc></sitemap>" for n in sorted(sm_files, key=_sm_rank))
+        + "\n".join(f"<sitemap><loc>{SITE}/sitemaps/{n}</loc><lastmod>{today}</lastmod></sitemap>" for n in sorted(sm_files, key=_sm_rank))
         + "\n</sitemapindex>\n",
     )
 
@@ -235,7 +233,7 @@ def main():
         "# Search engines, AI crawlers, and AI agents are welcome!\n"
         "# Clean Markdown copies are available at <article-url>.md or via Accept: text/markdown.\n"
         "User-agent: SemrushBot\nUser-agent: AhrefsBot\nUser-agent: MJ12bot\nUser-agent: DotBot\nDisallow: /\n\n"
-        f"User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\n{disallow_maps}\n\n"
+        f"User-agent: *\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\nDisallow: /_api/\nDisallow: /*/_map/\nDisallow: /*?*frag=1\n{disallow_maps}\n\n"
         f"Sitemap: {SITE}/sitemap.xml\n",
     )
 
