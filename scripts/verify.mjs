@@ -157,6 +157,19 @@ const checks = [
     assert.equal(lake.status, 200, 'Great Lakes sea location present')
     const nf = await get('/zh/ck3/county/does_not_exist_xyz')
     assert.equal(nf.status, 404)
+    // 无语言段 / 大小写不规范 / 语言变体路径按浏览器语言补全，不再 404
+    const fr = { headers: { 'Accept-Language': 'fr-FR,fr;q=0.9' } }
+    for (const [from, to] of [['/v3/', '/fr/v3/'], ['/v3', '/fr/v3/'], ['/ck3/county/c_paris', '/fr/ck3/county/c_paris'], ['/victoria3/', '/fr/v3/'], ['/location/paris', '/fr/eu5/location/paris'], ['/changelog', '/fr/changelog']]) {
+      const r = await get(from, fr)
+      assert.equal(r.status, 302, `${from} negotiated redirect`)
+      assert.ok(r.headers.get('location').endsWith(to), `${from} -> ${to} (got ${r.headers.get('location')})`)
+    }
+    for (const [from, to] of [['/EN/v3/', '/en/v3/'], ['/zh-CN/ck3/', '/zh/ck3/'], ['/pt-BR/v3/', '/pt/v3/']]) {
+      const r = await get(from)
+      assert.equal(r.status, 301, `${from} canonical redirect`)
+      assert.ok(r.headers.get('location').endsWith(to), `${from} -> ${to} (got ${r.headers.get('location')})`)
+    }
+    assert.equal((await get('/no_such_top_xyz/')).status, 404)
   },
   // 9. 双层瓦片（tiles-ov / tiles-cul / tiles-rel / tiles z3..6）+ 精简元数据 + 搜索分片
   async () => {
@@ -203,7 +216,10 @@ const checks = [
       assert.ok(j.kinds.length > 0 && j.rows.length > 0)
       total += j.rows.length
     }
-    assert.equal(total, 66907)
+    // 总数随 Mod 发版变化：与本次构建的 manifest 对齐，并设一个不应跌破的下限
+    const man = await (await fetch(`${BASE}${dataPrefix}/manifest.json`)).json()
+    assert.equal(total, man.total, 'search rows match manifest total')
+    assert.ok(total >= 66907, `entry total should not shrink (got ${total})`)
   },
   // 10. SEO 元数据、规范链接、站点地图与密钥文件
   async () => {

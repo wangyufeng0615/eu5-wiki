@@ -1,4 +1,4 @@
-"""统一构建四款 P 社游戏（6 款 Mod，共 66,907 词条、约 68 万篇多语种本地化文本）的 Wiki 数据。
+"""统一构建四款 P 社游戏（6 款 Mod，词条数随各 Mod 发版变化，见 manifest.json）的 Wiki 数据。
 
 输出到 web/public/data/：
   index.json                         EU5 交互地图与表索引（供 build/pack.mjs 打包）
@@ -7,7 +7,7 @@
   m/<game>/<bucket>/<shard>.json     共享元数据（信息框、关联、来源、坐标等，约 256 片）
   tx/<game>/<lang>/<bucket>/<shard>.json  按语种正文与站内互链 [name, text]（约 1,536 片）
   names/<game>/<lang>.json           非中英语种的官方译名表（前端切换语种按需加载）
-  search/<lang>.json                 跨四作 66,907 词条的 11 语全站检索索引
+  search/<lang>.json                 跨四作全部词条的 11 语全站检索索引
   manifest.json                      站点统计与分片元信息
 """
 import glob
@@ -20,6 +20,7 @@ from collections import defaultdict
 import yaml
 
 import game_loc
+import mod_sources
 from i18n import (
     CODE_TO_PDX, GAME_LANGS, GAMES, LANG_CODES, META_SHARDS, MODS,
     bucket_of, entry_key, fnv, tx_shards,
@@ -31,12 +32,13 @@ MOD_ROOT = os.path.dirname(ROOT)
 OUT = os.path.join(ROOT, "web", "public", "data")
 CACHE = os.path.join(ROOT, "build", "cache")
 
-EU5_LOC_REPO = os.path.join(MOD_ROOT, "eu5-location-descriptions")
-EU5_CHAR_REPO = os.path.join(MOD_ROOT, "eu5-character-descriptions")
-EU5_EXP_REPO = os.path.join(MOD_ROOT, "eu5-descriptions-expanded")
-EU4_REPO = os.path.join(MOD_ROOT, "eu4-province-descriptions")
-CK3_REPO = os.path.join(MOD_ROOT, "ck3-descriptions-expanded")
-V3_REPO = os.path.join(MOD_ROOT, "v3-descriptions-expanded")
+# 各仓库按最新发布标签取数（见 mod_sources.py）；dist 只在本地，单独解析并核对版本
+EU5_LOC_REPO = mod_sources.source_dir("eu5-location-descriptions")
+EU5_CHAR_REPO = mod_sources.source_dir("eu5-character-descriptions")
+EU5_EXP_REPO = mod_sources.source_dir("eu5-descriptions-expanded")
+EU4_REPO = mod_sources.source_dir("eu4-province-descriptions")
+CK3_REPO = mod_sources.source_dir("ck3-descriptions-expanded")
+V3_REPO = mod_sources.source_dir("v3-descriptions-expanded")
 
 EU5_NAME_OVERRIDE = {"CHI": "YUA", "YUA": "YUA", "JAP": "ASK"}
 EU5_CATEGORY = {
@@ -211,7 +213,7 @@ def build_eu5(meta_shards, tx_data, search_rows, names_out):
             exp_entries[(d["kind"], d["id"])] = d
 
     exp_tr = load_translations_jsonl(EU5_EXP_REPO, GAME_LANGS["eu5"])
-    exp_yml = load_latest_dist_yml(os.path.join(EU5_EXP_REPO, "dist", "release-1.5.0"), GAME_LANGS["eu5"])
+    exp_yml = load_latest_dist_yml(mod_sources.dist_dir("eu5-descriptions-expanded"), GAME_LANGS["eu5"])
 
     # 1b. EU5 地块 (28,573 entries)
     print("[EU5] Reading location descriptions...")
@@ -228,7 +230,7 @@ def build_eu5(meta_shards, tx_data, search_rows, names_out):
                     d = json.loads(line)
                     loc_jsonl[d["id"]] = d
 
-    loc_yml = load_latest_dist_yml(os.path.join(EU5_LOC_REPO, "dist", "release-1.5.0"), GAME_LANGS["eu5"])
+    loc_yml = load_latest_dist_yml(mod_sources.dist_dir("eu5-location-descriptions"), GAME_LANGS["eu5"])
 
     # 1c. EU5 人物 (8,209 entries)
     print("[EU5] Reading character descriptions...")
@@ -251,7 +253,7 @@ def build_eu5(meta_shards, tx_data, search_rows, names_out):
             char_yaml[d["id"]] = d
 
     char_tr = load_translations_jsonl(EU5_CHAR_REPO, GAME_LANGS["eu5"])
-    char_yml = load_latest_dist_yml(os.path.join(EU5_CHAR_REPO, "dist", "release-1.2.0"), GAME_LANGS["eu5"])
+    char_yml = load_latest_dist_yml(mod_sources.dist_dir("eu5-character-descriptions"), GAME_LANGS["eu5"])
 
     # 解析所有 EU5 词条的 11 语官方译名
     valid_entries = set()
@@ -848,7 +850,7 @@ def build_eu4(meta_shards, tx_data, search_rows):
 
 
 # =====================================================================
-# 3. CK3 (1 Mod, 12,682 entries, 15 kinds, 9 languages)
+# 3. CK3 (1 Mod, 15 kinds, 9 languages)
 # =====================================================================
 def build_ck3(meta_shards, tx_data, search_rows, names_out):
     print("[CK3] Loading official 9-lang localization...")
@@ -868,7 +870,7 @@ def build_ck3(meta_shards, tx_data, search_rows, names_out):
             entries[(d["kind"], d["id"])] = d
 
     tr_map = load_translations_jsonl(CK3_REPO, langs)
-    yml_map = load_latest_dist_yml(os.path.join(CK3_REPO, "dist", "descriptions_expanded"), langs)
+    yml_map = load_latest_dist_yml(mod_sources.dist_dir("ck3-descriptions-expanded"), langs)
 
     TITLE_KINDS = {"empire", "titular_empire", "kingdom", "titular_kingdom", "duchy", "titular_duchy", "county", "barony"}
     title_kind_by_id = {}
@@ -1095,7 +1097,7 @@ def build_v3(meta_shards, tx_data, search_rows, names_out):
             entries[(d["kind"], d["id"])] = d
 
     tr_map = load_translations_jsonl(V3_REPO, langs)
-    yml_map = load_latest_dist_yml(os.path.join(V3_REPO, "dist", "descriptions_expanded"), langs)
+    yml_map = load_latest_dist_yml(mod_sources.dist_dir("v3-descriptions-expanded"), langs)
 
     COUNTRY_KINDS = {"starting_country", "formable_country", "other_country"}
     country_kind_by_id = {}
@@ -1368,6 +1370,12 @@ def main():
         },
     }
     write_json(os.path.join(OUT, "manifest.json"), manifest)
+    # 网站展示的 Mod 版本号来自各仓库最新发布标签（web/src/shared.js 导入）
+    vers = mod_sources.versions(MODS)
+    with open(os.path.join(ROOT, "web", "src", "mod-versions.js"), "w", encoding="utf-8") as fh:
+        fh.write("// 由 build/build_data.py 按各 Mod 仓库最新发布标签生成，勿手改\n")
+        fh.write("export default " + json.dumps(vers, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+    print("[Versions]", ", ".join(f"{MODS[k]['repo']} {v}" for k, v in sorted(vers.items())))
     print(f"ALL DONE! total={manifest['total']:,} entries | m_files={m_files} | tx_files={tx_files} | name_files={n_files} | search_files={len(LANG_CODES)}")
 
 

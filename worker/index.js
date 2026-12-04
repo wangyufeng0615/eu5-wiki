@@ -162,6 +162,31 @@ function negotiateLang(req) {
   return 'en'
 }
 
+// 没带语言段或写法不规范的路径（/v3/、/EN/v3/、/zh-CN/ck3/、/location/x）：按浏览器语言补成 /{lang}/...
+const GAME_ALIAS = { victoria3: 'v3', vic3: 'v3', 'victoria-3': 'v3', crusaderkings3: 'ck3', 'crusader-kings-3': 'ck3', eu: 'eu5' }
+function langAlias(seg) {
+  const s = seg.toLowerCase()
+  if (LANG_SET.has(s)) return s
+  if (/^zh(?:[-_].+)?$/.test(s)) return 'zh'
+  const base = s.split(/[-_]/)[0]
+  return s.includes('-') || s.includes('_') ? (LANG_SET.has(base) ? base : null) : null
+}
+function canonicalPath(segs, req) {
+  if (!segs.length) return null
+  const first = langAlias(segs[0])
+  if (first && first !== segs[0]) return { path: [first, ...segs.slice(1)], negotiated: false }
+  if (first) return null
+  const head = segs[0].toLowerCase()
+  const game = GAME_ALIAS[head] || head
+  if (GAME_LIST.includes(game) || game === 'changelog') {
+    return { path: [negotiateLang(req), game, ...segs.slice(1)], negotiated: true }
+  }
+  if (EU5_KINDS.has(head) || head === 'map' || head === 'list') {
+    return { path: [negotiateLang(req), 'eu5', ...segs], negotiated: true }
+  }
+  return null
+}
+
 const pickPair = (en, zh, lang) => (lang === 'zh' ? (zh || en || '') : (en || zh || ''))
 
 function targetHref(lang, game, target) {
@@ -1012,7 +1037,17 @@ async function handle(req, env, ctx) {
     const want = isHome ? `/${segs.join('/')}/` : path.replace(/\/+$/, '')
     if (want !== path) return redirect301(`${origin}${want}${url.search}`)
   }
-  if (!LANG_SET.has(lang)) return notFound(env, origin, negotiateLang(req), isFrag)
+  if (!LANG_SET.has(lang)) {
+    const fix = canonicalPath(segs, req)
+    if (fix) {
+      const p = fix.path
+      const home = p.length === 1 || (p.length === 2 && GAME_LIST.includes(p[1]))
+      const loc = `${origin}/${p.join('/')}${home ? '/' : ''}${url.search}`
+      if (!fix.negotiated) return redirect301(loc)
+      return new Response(null, { status: 302, headers: headers({ Location: loc, Vary: 'Accept-Language, Cookie', 'Cache-Control': 'private, max-age=0' }) })
+    }
+    return notFound(env, origin, negotiateLang(req), isFrag)
+  }
   const parts = segs.slice(1)
   const t = ui(lang)
 

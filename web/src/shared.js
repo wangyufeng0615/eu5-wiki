@@ -1,3 +1,4 @@
+import MOD_VERSIONS from './mod-versions.js'
 // 四作 11 语共享元数据、翻译词典、分片寻址与站内超链接渲染（Worker 与浏览器共用）
 
 export const SITE = 'https://lore.wangyufeng.org'
@@ -74,6 +75,8 @@ export const MODS = {
   3846107142: { game: 'ck3', ver: '1.4.1', zh: 'CK3 更多词条描述', en: 'CK3 Descriptions Expanded', kinds: GAMES.ck3.kinds },
   3845677160: { game: 'v3', ver: '1.3.0', zh: '维多利亚 3 更多词条描述', en: 'Victoria 3 Descriptions Expanded', kinds: GAMES.v3.kinds },
 }
+// 版本号由 build/build_data.py 按各仓库最新发布标签生成，覆盖上面的占位值
+for (const [id, ver] of Object.entries(MOD_VERSIONS)) if (MODS[id]) MODS[id].ver = ver
 
 export const UI = {
   zh: {

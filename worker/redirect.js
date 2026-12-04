@@ -34,7 +34,11 @@ export default {
     }
     const segs = path.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean)
     let destPath = path
-    if (segs.length >= 1 && LANGS.has(segs[0])) {
+    if (segs.length >= 1 && !LANGS.has(segs[0]) && LANGS.has(segs[0].toLowerCase())) segs[0] = segs[0].toLowerCase()
+    if (segs.length >= 1 && OTHER_TOP.has(segs[0]) && segs[0] !== '_map') {
+      // 无语言段的游戏路径：交给主站按语言补全，这里只负责换域名
+      destPath = `/${segs.join('/')}${path.endsWith('/') ? '/' : ''}`
+    } else if (segs.length >= 1 && LANGS.has(segs[0])) {
       if (segs.length === 1) {
         destPath = `/${segs[0]}/eu5/`
       } else if (!OTHER_TOP.has(segs[1])) {

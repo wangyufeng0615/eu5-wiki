@@ -1,5 +1,257 @@
 [
  {
+  "id": "v3-1.4.2",
+  "version": "1.4.2",
+  "date": "2026-12-03",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.4.1",
+  "to": "v1.4.2",
+  "title": {
+   "zh": "修复全部 75 种名贵商品描述不显示的问题",
+   "en": "Fixed all 75 prestige goods not showing descriptions"
+  },
+  "summary": {
+   "zh": "修复全部 75 种名贵商品描述不显示的问题；优化长词条浮窗高度，并精简过于泛化的超链接。",
+   "en": "Fixed all 75 prestige goods not showing descriptions, improved tooltip height for long entries, and trimmed overly generic links."
+  },
+  "auto": true
+ },
+ {
+  "id": "v3-1.4.1",
+  "version": "1.4.1",
+  "date": "2026-12-03",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.4.0",
+  "to": "v1.4.1",
+  "title": {
+   "zh": "将 1,286 条早期简短词条全部扩写为完整历史…",
+   "en": "Expanded all 1,286 early short entries into full Victorian-era…"
+  },
+  "summary": {
+   "zh": "将 1,286 条早期简短词条全部扩写为完整历史介绍，并修正个别多语译文细节。",
+   "en": "Expanded all 1,286 early short entries into full Victorian-era descriptions and fixed minor translation issues."
+  },
+  "auto": true
+ },
+ {
+  "id": "v3-1.4.0",
+  "version": "1.4.0",
+  "date": "2026-12-03",
+  "mod": "3845677160",
+  "repo": "v3-descriptions-expanded",
+  "from": "v1.3.0",
+  "to": "v1.4.0",
+  "title": {
+   "zh": "将 1,286 条早期简短词条全部扩写为完整历史…",
+   "en": "Expanded all 1,286 early short entries into full Victorian-era…"
+  },
+  "summary": {
+   "zh": "将 1,286 条早期简短词条全部扩写为完整历史介绍，并修正个别多语译文细节。",
+   "en": "Expanded all 1,286 early short entries into full Victorian-era descriptions and fixed minor translation issues."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.8.0",
+  "version": "1.8.0",
+  "date": "2026-12-04",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.7.1",
+  "to": "v1.8.0",
+  "title": {
+   "zh": "新增 2,717 条全 9 语历史介绍",
+   "en": "Added 2,717 new historical entries across all 9 official…"
+  },
+  "summary": {
+   "zh": "新增 2,717 条全 9 语历史介绍（总计 16,500+ 条，男爵领增至 5,634 条、覆盖约七成郡首府与已建地产），补齐伦敦、维也纳、爱丁堡、都柏林、约克、托莱多、克拉科夫、格拉斯哥、伊斯法罕等大批缺失名城，并收录斯旺西（Abertawe）、卡迪夫与凯尔菲利。感谢 @Virgel 反馈与投稿！",
+   "en": "Added 2,717 new historical entries across all 9 official languages (16,500+ total; 5,634 baronies — ~70% of county capitals and built holdings), rescuing major cities like London, Vienna, Edinburgh, Dublin, York, Toledo, Kraków, Glasgow, and Isfahan, plus Abertawe (Swansea), Cardiff, and Caerphilly. Huge thanks to @Virgel for the feedback and Swansea contribution!"
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.7.1",
+  "version": "1.7.1",
+  "date": "2026-12-04",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.7.0",
+  "to": "v1.7.1",
+  "title": {
+   "zh": "适配 CK3 1.21.1",
+   "en": "Updated for CK3 1.21.1"
+  },
+  "summary": {
+   "zh": "适配 CK3 1.21.1，修复建筑描述与资源需求显示异常（感谢 @Ren、@Agwic）。",
+   "en": "Updated for CK3 1.21.1 — fixed broken building descriptions and resource needs UI (thanks to @Ren & @Agwic)."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.7.0",
+  "version": "1.7.0",
+  "date": "2026-12-03",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.6.0",
+  "to": "v1.7.0",
+  "title": {
+   "zh": "新增「王朝」历史介绍",
+   "en": "Added Dynasties"
+  },
+  "summary": {
+   "zh": "新增「王朝」历史介绍（257 个核心王朝），并补充 659 位三剧本公国级统治者传记（感谢 @华歆）。",
+   "en": "Added Dynasties (257 major dynasties) and 659 duchy-tier starting rulers across 867 / 1066 / 1178 (thanks to @华歆)."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.6.0",
+  "version": "1.6.0",
+  "date": "2026-12-03",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.5.1",
+  "to": "v1.6.0",
+  "title": {
+   "zh": "补齐 867 / 1066 / 1178 三剧本…",
+   "en": "Added 250 major historical rulers across 867 / 1066 / 1178"
+  },
+  "summary": {
+   "zh": "补齐 867 / 1066 / 1178 三剧本 250 位重要历史人物（鲍里斯一世、海斯泰因、唐宋君主等；感谢 @Agwic）。",
+   "en": "Added 250 major historical rulers across 867 / 1066 / 1178, including Boris I, Hæsteinn, and Tang/Song rulers (thanks to @Agwic)."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.5.1",
+  "version": "1.5.1",
+  "date": "2026-12-03",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.5.0",
+  "to": "v1.5.1",
+  "title": {
+   "zh": "将 4,600+ 条早期简短词条全部扩写为完整历…",
+   "en": "Expanded 4,600+ early short entries into full historical…"
+  },
+  "summary": {
+   "zh": "将 4,600+ 条早期简短词条全部扩写为完整历史介绍，并修正个别译文细节（感谢 @Virgel）。",
+   "en": "Expanded 4,600+ early short entries into full historical descriptions and fixed minor translation issues (thanks to @Virgel)."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.5.0",
+  "version": "1.5.0",
+  "date": "2026-12-03",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.4.1",
+  "to": "v1.5.0",
+  "title": {
+   "zh": "将 4,600+ 条早期简短词条全部扩写为完整历…",
+   "en": "Expanded 4,600+ early short entries into full historical…"
+  },
+  "summary": {
+   "zh": "将 4,600+ 条早期简短词条全部扩写为完整历史介绍，并修正个别译文细节（感谢 @Virgel）。",
+   "en": "Expanded 4,600+ early short entries into full historical descriptions and fixed minor translation issues (thanks to @Virgel)."
+  },
+  "auto": true
+ },
+ {
+  "id": "eu4-1.3.3",
+  "version": "1.3.3",
+  "date": "2026-12-03",
+  "mod": "3833082096",
+  "repo": "eu4-province-descriptions",
+  "from": "v1.3.2",
+  "to": "v1.3.3",
+  "title": {
+   "zh": "清理少数词条中的出戏表述与时代错置",
+   "en": "Cleaned up a handful of anachronisms"
+  },
+  "summary": {
+   "zh": "清理少数词条中的出戏表述与时代错置，提升阅读沉浸感。",
+   "en": "Cleaned up a handful of anachronisms and out-of-era phrasing for better immersion."
+  },
+  "auto": true
+ },
+ {
+  "id": "expanded-1.5.2",
+  "version": "1.5.2",
+  "date": "2026-12-03",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "v1.5.1",
+  "to": "v1.5.2",
+  "title": {
+   "zh": "加宽国家悬停浮窗并优化滚动高度",
+   "en": "Widened country tooltips"
+  },
+  "summary": {
+   "zh": "加宽国家悬停浮窗并优化滚动高度，日常一屏直出，兼容 1080p 与 4K 高缩放屏幕。感谢 @江澤にこ 反馈！",
+   "en": "Widened country tooltips and improved scroll height so most countries fit cleanly without overflow on 1080p and 4K screens. Thanks to @江澤にこ!"
+  },
+  "auto": true
+ },
+ {
+  "id": "expanded-1.5.1",
+  "version": "1.5.1",
+  "date": "2026-12-03",
+  "mod": "3838927963",
+  "repo": "eu5-descriptions-expanded",
+  "from": "v1.5.0",
+  "to": "v1.5.1",
+  "title": {
+   "zh": "全 11 种官方语言支持正文内可悬停超链接",
+   "en": "Expanded hoverable in-game tooltip links to all 11 official…"
+  },
+  "summary": {
+   "zh": "全 11 种官方语言支持正文内可悬停超链接，修复国家浮窗溢出与个别多语显示问题。",
+   "en": "Expanded hoverable in-game tooltip links to all 11 official languages and fixed country tooltip overflow and minor text glitches."
+  },
+  "auto": true
+ },
+ {
+  "id": "characters-1.2.1",
+  "version": "1.2.1",
+  "date": "2026-12-03",
+  "mod": "3833397845",
+  "repo": "eu5-character-descriptions",
+  "from": "v1.2.0",
+  "to": "v1.2.1",
+  "title": {
+   "zh": "全库质检润色",
+   "en": "Quality-audit polish"
+  },
+  "summary": {
+   "zh": "全库质检润色，清理多处时代错置并修正个别译文细节。",
+   "en": "Quality-audit polish — removed minor anachronisms and fixed translation details across all 11 languages."
+  },
+  "auto": true
+ },
+ {
+  "id": "tiles-1.5.1",
+  "version": "1.5.1",
+  "date": "2026-12-03",
+  "mod": "3830305546",
+  "repo": "eu5-location-descriptions",
+  "from": "v1.5.0",
+  "to": "v1.5.1",
+  "title": {
+   "zh": "全库质检润色",
+   "en": "Quality-audit polish"
+  },
+  "summary": {
+   "zh": "全库质检润色，清理个别多语种译文、年代与标点细节。",
+   "en": "Quality-audit polish — cleaned up minor translation, date, and formatting issues across all 11 languages."
+  },
+  "auto": true
+ },
+ {
   "id": "v3-1.0.1",
   "version": "1.0.1",
   "date": "2026-11-30",
