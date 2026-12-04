@@ -1,5 +1,6 @@
 export const MAX_TILE_ZOOM = 6
 export const PICK_SHARD_SIZE = 256
+export const LOC_POS_SHARDS = 64
 export const PICK_COORD_SCALE = 2 ** 24
 export const DEFAULT_CENTER = [25, 35]
 export const defaultMapZoom = () => matchMedia('(max-width: 900px)').matches ? 1.2 : 1.7

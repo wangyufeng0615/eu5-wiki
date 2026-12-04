@@ -1,5 +1,7 @@
 // 全链路验收测试：验证四作总首页、EU5 独立路径与旧链接 301、双层瓦片、11 语、互链、Markdown、更新日志与 SEO
 import assert from 'node:assert/strict'
+import Pbf from 'pbf'
+import { VectorTile } from '@mapbox/vector-tile'
 
 const BASE = process.argv[2] || 'http://127.0.0.1:8791'
 
@@ -142,6 +144,17 @@ const checks = [
     assert.equal(pj.id, 'paris')
     assert.ok(Number.isInteger(pj.idx), 'pick returns cell idx')
     assert.ok(pj.html.includes('/en/eu5/location/paris') && pj.html.includes('/en/eu5/country/FRA'), 'pick returns full multi-card html')
+    // 按地块编号取卡片（放大后点地块、直达链接）：带回序号与坐标，未知编号 204，非法编号 400
+    const byId = await fetch(`${BASE}/zh/_map/pick?id=xianghe`)
+    assert.equal(byId.status, 200, 'pick by id')
+    const bj = await byId.json()
+    assert.ok(Number.isInteger(bj.idx) && Math.abs(bj.ll[0] - 117) < 1 && Math.abs(bj.ll[1] - 39.8) < 1, 'pick by id returns idx and coordinates')
+    assert.ok(bj.html.includes('/zh/eu5/location/xianghe') && bj.html.includes('/zh/eu5/country/'), 'pick by id returns full multi-card html')
+    assert.equal((await fetch(`${BASE}/zh/_map/pick?id=no_such_location_xyz`)).status, 204)
+    assert.equal((await fetch(`${BASE}/zh/_map/pick?id=${encodeURIComponent('<x>')}`)).status, 400)
+    // 五大湖海域地块挖出湖面后可点选（原先被陆地压成碎条，点不到）
+    const lake = await fetch(`${BASE}/en/_map/pick?id=georgian_bay`)
+    assert.equal(lake.status, 200, 'Great Lakes sea location present')
     const nf = await get('/zh/ck3/county/does_not_exist_xyz')
     assert.equal(nf.status, 404)
   },
@@ -154,6 +167,28 @@ const checks = [
       const r = await fetch(`${BASE}${dataPrefix}/${rel}`)
       assert.equal(r.status, 200, `tile ${rel}`)
       assert.ok((await r.arrayBuffer()).byteLength > 0, `non-empty tile ${rel}`)
+    }
+    // 国家融合多边形里不能有来回走两遍的长边（零宽细缝会被国界描成横穿内陆的长直线）
+    for (const z of [1, 2]) {
+      let worst = 0
+      for (let x = 0; x < 2 ** z; x++) for (let y = 0; y < 2 ** z; y++) {
+        const r = await fetch(`${BASE}${dataPrefix}/tiles-ov/${z}/${x}/${y}.pbf`)
+        const buf = r.ok ? await r.arrayBuffer() : new ArrayBuffer(0)
+        if (!buf.byteLength) continue
+        const L = new VectorTile(new Pbf(new Uint8Array(buf))).layers.regions
+        for (let k = 0; L && k < L.length; k++) {
+          const f = L.feature(k)
+          if (!(f.properties.o >= 0)) continue
+          const seen = new Set()
+          for (const ring of f.loadGeometry()) for (let j = 1; j < ring.length; j++) {
+            const a = `${ring[j - 1].x},${ring[j - 1].y}`, b = `${ring[j].x},${ring[j].y}`
+            const key = a < b ? `${a}|${b}` : `${b}|${a}`
+            if (seen.has(key)) worst = Math.max(worst, Math.hypot(ring[j].x - ring[j - 1].x, ring[j].y - ring[j - 1].y))
+            seen.add(key)
+          }
+        }
+      }
+      assert.ok(worst <= 16, `tiles-ov z${z} longest doubled border edge ${worst.toFixed(1)} > 16`)
     }
     for (const rel of ['labels.en.json', 'labels.zh.json', 'map-meta-en.json', 'map-meta-zh.json', 'idx-loc-en.json', 'idx-loc-zh.json']) {
       const r = await fetch(`${BASE}${dataPrefix}/${rel}`)

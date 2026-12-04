@@ -15,7 +15,8 @@ import vtpbf from 'vt-pbf'
 import { topology } from 'topojson-server'
 import { presimplify, simplify } from 'topojson-simplify'
 import { feature, quantize, mergeArcs, mesh } from 'topojson-client'
-import { MAX_TILE_ZOOM, PICK_SHARD_SIZE, OCEAN, WATER, WASTE, UNOWNED, countryColor, groupColors } from '../web/src/map-data.js'
+import { fnv } from '../web/src/shared.js'
+import { MAX_TILE_ZOOM, PICK_SHARD_SIZE, LOC_POS_SHARDS, OCEAN, WATER, WASTE, UNOWNED, countryColor, groupColors } from '../web/src/map-data.js'
 
 const ROOT = new URL('..', import.meta.url).pathname
 const DATA = `${ROOT}web/public/data`
@@ -268,7 +269,15 @@ function encodeIndex() {
   fs.rmSync(`${DATA}/idx.json`, { force: true })
   fs.rmSync(`${DATA}/idx-map.json`, { force: true })
 
-  // 3. 按语言拆分并精简国名标注（坐标保留 2 位小数，单语仅 ~18-20 KB br）
+  // 3. 地块编号 -> [序号, 经度, 纬度] 分片：/_map/pick?id= 据此返回坐标，直达链接不等大索引就能定位
+  const posDir = `${DATA}/pos`
+  fs.rmSync(posDir, { recursive: true, force: true })
+  fs.mkdirSync(posDir)
+  const pos = Array.from({ length: LOC_POS_SHARDS }, () => ({}))
+  locs.forEach((l, i) => { pos[fnv(l[0]) % LOC_POS_SHARDS][l[0]] = [i, Math.round(l[4] * 1000) / 1000, Math.round(l[5] * 1000) / 1000] })
+  pos.forEach((m, k) => fs.writeFileSync(`${posDir}/${k}.json`, JSON.stringify(m)))
+
+  // 4. 按语言拆分并精简国名标注（坐标保留 2 位小数，单语仅 ~18-20 KB br）
   const srcLabels = fs.existsSync(`${ROOT}build/cache/labels.json`)
     ? `${ROOT}build/cache/labels.json`
     : `${DATA}/labels.json`

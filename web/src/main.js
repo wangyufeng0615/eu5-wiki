@@ -656,13 +656,19 @@ async function initEu5Map() {
   if (mMatch) {
     progStart()
     try {
-      const [meta, idx] = await Promise.all([getEu5MapMeta('high'), getEu5LocIndex('high'), ensureEu5Names()])
+      if (deepLoc) {
+        // 卡片接口已带回序号和坐标，不等 383 KB 地块索引
+        const res = await fetchLocPanel(decodeURIComponent(deepLoc[1]))
+        if (!mapSlot.isConnected || !res?.ll) return
+        sharedMap.focusLngLat(res.ll, 5)
+        sharedMap.select(res.idx)
+        return
+      }
+      const [meta] = await Promise.all([getEu5MapMeta('high'), getEu5LocIndex('high'), ensureEu5Names()])
       if (!mapSlot.isConnected) return
       const a = decodeURIComponent(mMatch[1]), b = mMatch[2] ? decodeURIComponent(mMatch[2]) : null
-      if (!b && idx.locById[a] != null) { sharedMap.focusLoc(idx.locById[a], 5); sharedMap.select(idx.locById[a]) }
-      else if (b) {
-        if (a === 'location' && idx.locById[b] != null) { sharedMap.focusLoc(idx.locById[b], 5); sharedMap.select(idx.locById[b]) }
-        else if (a === 'country') { const oi = meta.owner.findIndex((x) => x[0] === b); if (oi >= 0) sharedMap.highlight('o', [oi]) }
+      if (b) {
+        if (a === 'country') { const oi = meta.owner.findIndex((x) => x[0] === b); if (oi >= 0) sharedMap.highlight('o', [oi]) }
         else if (a === 'culture') { const ci = meta.culture.findIndex((x) => x[0] === b); if (ci >= 0) { await sharedMap.setColors('culture', { prop: 'c', colors: meta.cultureColors }, { countryLabels: false }); sharedMap.highlight('c', [ci]) } }
         else if (a === 'religion') { const ri = meta.religion.findIndex((x) => x[0] === b); if (ri >= 0) { await sharedMap.setColors('religion', { prop: 'r', colors: meta.religionColors }, { countryLabels: false }); sharedMap.highlight('r', [ri]) } }
       }

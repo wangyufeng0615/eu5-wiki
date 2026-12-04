@@ -23,6 +23,8 @@ from shapely.geometry import shape, mapping
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = f"{ROOT}/web/public/data"
 LAND = f"{ROOT}/build/cache/land-10m.geojson"
+# Natural Earth 10m 湖泊（公有领域）：naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip 解压到此
+LAKES_SHP = f"{ROOT}/build/cache/ne-lakes/ne_10m_lakes.shp"
 EXACT = f"{ROOT}/build/cache/cells-exact.geojson"
 R = 6378137.0
 WX = math.pi * R
@@ -105,6 +107,32 @@ def drop_slivers(g, d=100):
     opened = shapely.buffer(shapely.buffer(g, -d, join_style="mitre"), d, join_style="mitre")
     kept = polys_only(opened)
     return kept if kept is not None else shapely.Polygon()
+
+
+
+def read_lakes(path):
+    """读 shapefile 多边形（外环顺时针、湖中岛逆时针），返回每个湖的湖面（外环并集减去岛）。"""
+    import struct
+    data = open(path, "rb").read()
+    pos, out = 100, []
+    while pos < len(data):
+        _, words = struct.unpack(">ii", data[pos:pos + 8])
+        rec = data[pos + 8:pos + 8 + words * 2]
+        pos += 8 + words * 2
+        if struct.unpack("<i", rec[:4])[0] != 5:
+            continue
+        nparts, npts = struct.unpack("<ii", rec[36:44])
+        parts = list(struct.unpack(f"<{nparts}i", rec[44:44 + 4 * nparts])) + [npts]
+        pts = np.frombuffer(rec[44 + 4 * nparts:44 + 4 * nparts + 16 * npts], dtype="<f8").reshape(-1, 2)
+        outer, holes = [], []
+        for a, b in zip(parts, parts[1:]):
+            ring = shapely.LinearRing(pts[a:b])
+            (holes if ring.is_ccw else outer).append(shapely.Polygon(ring))
+        g = shapely.make_valid(shapely.union_all(outer))
+        if holes:
+            g = shapely.difference(g, shapely.make_valid(shapely.union_all(holes)))
+        out.append(g)
+    return np.array(out, dtype=object)
 
 
 def polys_only(g):
@@ -223,6 +251,13 @@ def main():
     land = shapely.union_all([q for p in raw for q in shapely.get_parts(fix_antimeridian(p)) if q.geom_type == "Polygon"])
     land = shapely.intersection(land, shapely.box(-180, LAT_MIN, 180, LAT_MAX))
     land = merc_geom(land)
+    # Natural Earth 陆地把五大湖、须德海算作陆地，游戏里它们是海域地块，被陆地压得只剩碎条；
+    # 把含海域地块中心点的湖面从陆地里挖掉，让湖里的海域块铺满真实湖面（湖泊类地块另有画法，不动）
+    lakes = merc_geom(read_lakes(LAKES_SHP))
+    sea_pts = shapely.points(xy[cat == "sea"])
+    hit = np.unique(STRtree(lakes).query(sea_pts, predicate="within")[1])
+    land = shapely.difference(land, shapely.union_all(lakes[hit]))
+    print(f"carved lakes {len(hit)}  {time.time() - t0:.0f}s")
     step = 400_000
     tiles = []
     ymin, ymax = merc_y(LAT_MIN), merc_y(LAT_MAX)
@@ -293,7 +328,7 @@ def main():
     # 陆地、海域、湖泊分开生成，再加上按网格切陆地留下的接缝，约 8000 块和邻居的公共边顶点对不上；
     # 拓扑认不出共享边，简化时两边各自走样，地图上露出碎缝。这里统一对齐所有公共边，
     # 重叠部分归面积小的一块（湖泊和小块不被吞掉）。
-    shapes = shapely.coverage_clean(np.array(shapes, dtype=object), snapping_distance=1e-5, merge_strategy="min_area")
+    shapes = shapely.coverage_clean(np.array(shapes, dtype=object), snapping_distance=1e-5, gap_width=1e-4, merge_strategy="min_area")
     bad = sum(1 for b in shapely.coverage_invalid_edges(shapes) if b is not None and not b.is_empty)
     print(f"coverage cleaned, unmatched {bad}")
     feats = []

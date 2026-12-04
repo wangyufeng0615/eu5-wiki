@@ -9,6 +9,7 @@
 //  - 旧 EU5 无前缀链接（/{lang}/{eu5_kind}/{id}、/{lang}/list/...、/{lang}/map/...）一律 301 永久重定向至 /{lang}/eu5/...
 import { BUILD } from './build-info.js'
 import { pickCoordinates, pickLocation } from './map-pick.js'
+import { LOC_POS_SHARDS } from '../web/src/map-data.js'
 import { handleSuggestionsApi } from './suggestions.js'
 import {
   SITE, LANGS, LANG_CODES, LANG_SET, LANG_MAP, GAME_LANGS, GAME_LIST, GAMES, MODS,
@@ -851,10 +852,14 @@ function panelCardHtml(kind, eid, entry, lang) {
 async function handleMapPick(env, origin, url, lang) {
   // ?id=<地块> 直接按编号出卡片（放大后点地块、直达链接）；否则按 x/y 坐标点选
   const qid = url.searchParams.get('id')
-  let id, idx = null
+  let id, idx = null, ll = null
   if (qid != null) {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(qid)) return new Response('Bad Request', { status: 400, headers: headers() })
+    const hit = (await fetchJson(env, origin, `pos/${fnv(qid) % LOC_POS_SHARDS}.json`))?.[qid]
+    if (!hit) return new Response(null, { status: 204, headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
     id = qid
+    idx = hit[0]
+    ll = [hit[1], hit[2]]
   } else {
     const coords = pickCoordinates(url.searchParams)
     if (!coords) return new Response('Bad Request', { status: 400, headers: headers() })
@@ -889,7 +894,7 @@ async function handleMapPick(env, origin, url, lang) {
     + panelCardHtml('religion', relId, reE, lang)
     + pickNotice
   return Response.json(
-    { id, idx, html: fullHtml },
+    { id, idx, ll, html: fullHtml },
     { headers: headers({ 'Cache-Control': 'public, max-age=86400' }) },
   )
 }

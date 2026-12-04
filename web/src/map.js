@@ -421,6 +421,7 @@ export async function createMap({ el, lang, data, view }) {
       const opts = { center: [l[3], l[4]], zoom: Math.max(zoom, animate ? map.getZoom() : 0) }
       animate ? map.flyTo({ ...opts, duration: 800 }) : map.jumpTo(opts)
     },
+    focusLngLat(ll, zoom = 5) { map.jumpTo({ center: ll, zoom }) },
     view(center, zoom) { map.jumpTo({ center, zoom }) },
     async showView(v) {
       await styleReady
