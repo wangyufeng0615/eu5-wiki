@@ -8,7 +8,7 @@ import { DEFAULT_CENTER, defaultMapZoom, PICK_COORD_SCALE, groupColors, hash, hs
 import { mountTable } from './table.js'
 import {
   GAME_LIST, GAMES, ui, kindLabel, fieldLabel, gameShort,
-  esc, fnv, bucketOf, entryKey, entryPath, listPath, effectiveLang, renderRichText, paras,
+  esc, entryPath, listPath, effectiveLang,
 } from './shared.js'
 
 const DATA = document.documentElement.dataset.data || '/data'
@@ -358,23 +358,37 @@ const getLocIdByIndex = async (i) => {
   return arr[i % 256] || null
 }
 
-const shardCache = new Map()
-async function fetchEntry(game, kind, id) {
-  const bucket = bucketOf(game, kind)
-  const key = entryKey(game, kind, id)
-  const h = fnv(key)
-  const eff = effectiveLang(game, LANG)
-  const mf = await (shardCache.get('manifest') || shardCache.set('manifest', fetchJson('manifest.json')).get('manifest'))
-  const ms = mf.metaShards[`${game}:${bucket}`]
-  const ts = mf.txShards[`${game}:${eff}:${bucket}`]
-  const mPath = `m/${game}/${bucket}/${String(h % ms).padStart(3, '0')}.json`
-  const tPath = `tx/${game}/${eff}/${bucket}/${String(h % ts).padStart(3, '0')}.json`
-  const get = (p) => (shardCache.get(p) || shardCache.set(p, fetchJson(p)).get(p))
-  const [mS, tS] = await Promise.all([get(mPath), get(tPath)])
-  const meta = mS?.[key], tx = tS?.[key]
-  if (!meta) return null
-  return { meta, name: tx?.[0] || (LANG === 'zh' ? meta.n?.zh : meta.n?.en) || id, text: tx?.[1] || '' }
+// 地块卡片：边缘 /_map/pick?id= 一次返回四张卡片的 HTML，不在浏览器里拉清单和多个文本分片
+const locPanelCache = new Map()
+const fetchLocPanel = (id) => {
+  if (!locPanelCache.has(id)) {
+    locPanelCache.set(id, fetch(`/${LANG}/_map/pick?id=${encodeURIComponent(id)}`, { priority: 'high' })
+      .then((r) => {
+        if (r.status === 204) return { html: '' }
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .catch(() => { locPanelCache.delete(id); return null }))
+  }
+  return locPanelCache.get(id)
 }
+
+async function showLocPanel(id) {
+  const insp = $('#insp')
+  if (!insp) return
+  const seq = pickSeq
+  progStart()
+  try {
+    const res = await fetchLocPanel(id)
+    if (seq !== pickSeq || !insp.isConnected) return
+    insp.innerHTML = res ? (res.html || `<p class="hint">${esc(T.mapEmpty)}</p>`) : `<p class="hint">${esc(T.mapPickError)}</p>`
+    insp.parentElement.scrollTop = 0
+  } finally {
+    progDone()
+  }
+}
+
+const LOC_PATH_RE = /^\/[a-z]{2}\/eu5\/map\/(?:location\/)?([^/]+)$/
 
 let sharedMap = null
 let sharedMapBox = null
@@ -432,6 +446,11 @@ function parkMap() {
 async function initEu5Map() {
   const mapSlot = $('#slot-map')
   if (!mapSlot) return
+  const deepLoc = location.pathname.match(LOC_PATH_RE)
+  if (deepLoc) {
+    ++pickSeq
+    void showLocPanel(decodeURIComponent(deepLoc[1]))
+  }
   const preview = mapSlot.previewMap
   const prevEl = mapSlot.querySelector('.map-preview')
   const progEl = mapSlot.querySelector('.map-prog')
@@ -538,49 +557,7 @@ async function initEu5Map() {
       + `<div class="skel-card"><div class="skel-row"></div><div class="skel-row"></div><div class="skel-row short"></div></div></div>`
     const path = `/${LANG}/eu5/map/${encodeURIComponent(id)}`
     if (location.pathname !== path) history.pushState(null, '', path)
-
-    let owTag = null, culId = null, relId = null, locE = null, owE = null, cuE = null, reE = null
-    if (l && eu5MapMeta) {
-      owTag = l[5] >= 0 ? eu5MapMeta.owner[l[5]]?.[0] : null
-      culId = l[6] >= 0 ? eu5MapMeta.culture[l[6]]?.[0] : null
-      relId = l[7] >= 0 ? eu5MapMeta.religion[l[7]]?.[0] : null
-      const reqs = [fetchEntry('eu5', 'location', id)]
-      if (owTag) reqs.push(fetchEntry('eu5', 'country', owTag).catch(() => null))
-      if (culId) reqs.push(fetchEntry('eu5', 'culture', culId).catch(() => null))
-      if (relId) reqs.push(fetchEntry('eu5', 'religion', relId).catch(() => null))
-      ;[locE, owE, cuE, reE] = await Promise.all(reqs)
-    } else {
-      locE = await fetchEntry('eu5', 'location', id)
-      if (seq !== pickSeq || !insp.isConnected) return
-      const findTarget = (pref) => {
-        const row = (locE?.meta?.f || []).find((x) => typeof x[1] === 'string' && x[1].startsWith(pref))
-        return row ? row[1].slice(pref.length) : null
-      }
-      owTag = findTarget('country/')
-      culId = findTarget('culture/')
-      relId = findTarget('religion/')
-      ;[owE, cuE, reE] = await Promise.all([
-        owTag ? fetchEntry('eu5', 'country', owTag).catch(() => null) : null,
-        culId ? fetchEntry('eu5', 'culture', culId).catch(() => null) : null,
-        relId ? fetchEntry('eu5', 'religion', relId).catch(() => null) : null,
-      ])
-    }
-    if (seq !== pickSeq || !insp.isConnected) return
-
-    const card = (kind, eid, e) => {
-      if (!e) return ''
-      const body = paras(e.text).map((p) => `<p>${renderRichText(p, LANG, 'eu5')}</p>`).join('')
-      return `<section class="rel"><div class="rk">${esc(kindLabel(kind, LANG))}</div>`
-        + `<h2><a href="${entryPath(LANG, 'eu5', kind, eid)}">${esc(e.name)}</a></h2>`
-        + `<div class="text">${body}</div></section>`
-    }
-    const wsUrl = `https://steamcommunity.com/sharedfiles/filedetails/?id=${locE?.meta?.mod || '3830305546'}`
-    const pickNotice = `<aside class="edit-notice compact" role="note">`
-      + `<div class="en-body"><svg class="en-ico" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5a2.1 2.1 0 0 1 3 3L7.5 15.5l-4 1 1-4 9-9Z"/></svg><p>${esc(T.editNotice)}</p></div>`
-      + `<a class="en-btn" href="${wsUrl}" target="_blank" rel="noopener">${esc(T.editNoticeBtn)} ↗</a>`
-      + `</aside>`
-    insp.innerHTML = card('location', id, locE) + card('country', owTag, owE) + card('culture', culId, cuE) + card('religion', relId, reE) + pickNotice
-    insp.parentElement.scrollTop = 0
+    await showLocPanel(id)
   }
 
   // 低缩放融合层点选：通过边缘 /_map/pick 单 RTT 返回完整四卡片 + 精确地块编号
@@ -682,9 +659,9 @@ async function initEu5Map() {
       const [meta, idx] = await Promise.all([getEu5MapMeta('high'), getEu5LocIndex('high'), ensureEu5Names()])
       if (!mapSlot.isConnected) return
       const a = decodeURIComponent(mMatch[1]), b = mMatch[2] ? decodeURIComponent(mMatch[2]) : null
-      if (!b && idx.locById[a] != null) { sharedMap.focusLoc(idx.locById[a], 5); void selectLoc(idx.locById[a]) }
+      if (!b && idx.locById[a] != null) { sharedMap.focusLoc(idx.locById[a], 5); sharedMap.select(idx.locById[a]) }
       else if (b) {
-        if (a === 'location' && idx.locById[b] != null) { sharedMap.focusLoc(idx.locById[b], 5); void selectLoc(idx.locById[b]) }
+        if (a === 'location' && idx.locById[b] != null) { sharedMap.focusLoc(idx.locById[b], 5); sharedMap.select(idx.locById[b]) }
         else if (a === 'country') { const oi = meta.owner.findIndex((x) => x[0] === b); if (oi >= 0) sharedMap.highlight('o', [oi]) }
         else if (a === 'culture') { const ci = meta.culture.findIndex((x) => x[0] === b); if (ci >= 0) { await sharedMap.setColors('culture', { prop: 'c', colors: meta.cultureColors }, { countryLabels: false }); sharedMap.highlight('c', [ci]) } }
         else if (a === 'religion') { const ri = meta.religion.findIndex((x) => x[0] === b); if (ri >= 0) { await sharedMap.setColors('religion', { prop: 'r', colors: meta.religionColors }, { countryLabels: false }); sharedMap.highlight('r', [ri]) } }

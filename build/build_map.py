@@ -93,8 +93,18 @@ def clip(cells, tiles, tree, inside):
         if inside:
             out[c] = lp if lp is not None else shapely.Polygon()
         else:
-            out[c] = shapely.difference(cells[c], lp) if lp is not None else cells[c]
+            out[c] = drop_slivers(shapely.difference(cells[c], lp)) if lp is not None else cells[c]
     return out
+
+
+def drop_slivers(g, d=100):
+    """海域块减去陆地后，会沿着自己深入内陆的泰森多边形边留下零宽碎条和尖刺；它们压在陆地块上，
+    对齐公共边时被挖进陆地，低缩放简化后变成横穿内陆的长直线。先内缩再外扩 d 米（开运算），
+    去掉宽度不足 2d 的部分；尖角用斜接保持原样，海岸线偏差不超过 d。"""
+    g = shapely.make_valid(g)
+    opened = shapely.buffer(shapely.buffer(g, -d, join_style="mitre"), d, join_style="mitre")
+    kept = polys_only(opened)
+    return kept if kept is not None else shapely.Polygon()
 
 
 def polys_only(g):

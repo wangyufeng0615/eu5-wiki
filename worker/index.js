@@ -849,11 +849,19 @@ function panelCardHtml(kind, eid, entry, lang) {
 }
 
 async function handleMapPick(env, origin, url, lang) {
-  const coords = pickCoordinates(url.searchParams)
-  if (!coords) return new Response('Bad Request', { status: 400, headers: headers() })
-  const hit = await pickLocation(env.ASSETS, `${origin}${BUILD.data}`, coords)
-  if (!hit) return new Response(null, { status: 204, headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
-  const { id, idx } = hit
+  // ?id=<地块> 直接按编号出卡片（放大后点地块、直达链接）；否则按 x/y 坐标点选
+  const qid = url.searchParams.get('id')
+  let id, idx = null
+  if (qid != null) {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(qid)) return new Response('Bad Request', { status: 400, headers: headers() })
+    id = qid
+  } else {
+    const coords = pickCoordinates(url.searchParams)
+    if (!coords) return new Response('Bad Request', { status: 400, headers: headers() })
+    const hit = await pickLocation(env.ASSETS, `${origin}${BUILD.data}`, coords)
+    if (!hit) return new Response(null, { status: 204, headers: headers({ 'Cache-Control': 'public, max-age=86400' }) })
+    ;({ id, idx } = hit)
+  }
   const locE = await entryData(env, origin, 'eu5', 'location', id, lang)
   if (!locE) return new Response(null, { status: 204, headers: headers() })
   const findTarget = (pref) => {
