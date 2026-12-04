@@ -124,7 +124,9 @@ const checks = [
     const md = await get('/en/eu5/location/paris.md')
     assert.equal(md.status, 200)
     assert.ok(md.text.startsWith('# '))
-    assert.equal(md.headers.get('link'), '<https://lore.wangyufeng.org/en/eu5/location/paris>; rel="canonical"')
+    const mdLink = md.headers.get('link') || ''
+    assert.ok(mdLink.startsWith('<https://lore.wangyufeng.org/en/eu5/location/paris>; rel="canonical", '), 'Markdown Link 头先给 canonical')
+    assert.ok(mdLink.includes('rel="sitemap"') && mdLink.includes('rel="api-catalog"'), 'Markdown Link 头带路标')
     const cl = await get('/zh/changelog')
     assert.equal(cl.status, 200)
     assert.ok(cl.text.includes('3830305546') && cl.text.includes('3833082096') && cl.text.includes('3846107142') && cl.text.includes('3845677160'))
