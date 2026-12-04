@@ -1,5 +1,23 @@
 [
  {
+  "id": "ck3-1.9.1",
+  "version": "1.9.1",
+  "date": "2026-12-05",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.9.0",
+  "to": "v1.9.1",
+  "title": {
+   "zh": "家族浮窗补上王朝主家族的介绍",
+   "en": "House tooltips now show the dynasty's description for a…"
+  },
+  "summary": {
+   "zh": "家族浮窗补上王朝主家族的介绍。867 开局的加洛林、罗贝尔等王朝的主家族没有单独定义，以前悬停家族纹章是空白，现在显示所属王朝的介绍（约 750 个王朝受益）；有专属介绍的分支家族照旧。另移除一条游戏无法引用的王朝词条，避免错误日志报错。感谢 @changrand 反馈！",
+   "en": "House tooltips now show the dynasty's description for a dynasty's main house when that house has no entry of its own. Main houses that the game creates implicitly, such as the Carolingians and Robertians at the 867 start, used to show nothing; about 750 dynasties benefit. Cadet houses with their own entries are unchanged. Also dropped one dynasty entry whose ID the game cannot reference, which logged an error. Thanks to @changrand for the report!"
+  },
+  "auto": true
+ },
+ {
   "id": "ck3-1.9.0",
   "version": "1.9.0",
   "date": "2026-12-05",
