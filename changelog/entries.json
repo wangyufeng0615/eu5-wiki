@@ -1,5 +1,23 @@
 [
  {
+  "id": "ck3-1.9.0",
+  "version": "1.9.0",
+  "date": "2026-12-05",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.8.0",
+  "to": "v1.9.0",
+  "title": {
+   "zh": "新增 2,349 条历史介绍",
+   "en": "Added 2,349 new historical entries"
+  },
+  "summary": {
+   "zh": "新增 2,349 条历史介绍（总计 18,900+ 条）：+944 位历史人物、+633 个王朝、+754 个男爵领，以及家族与圣地；补上评论区点名的塞尔达尼亚伯爵拉蒙一世、乌赫尔伯爵埃门戈尔一至四世与加洛林旁支伯恩哈德家系（韦芒杜瓦）。新词条暂为中英双语，其他 7 种语言先显示英文，译文将在后续版本补齐。感谢 @pablomarti354、@changrand、@华歆 反馈！",
+   "en": "Added 2,349 new historical entries (18,900+ total): +944 historical characters, +633 dynasties, +754 baronies, plus houses and holy sites, including the ones requested in the comments: Ramon I of Cerdanya, Ermengol I–IV of Urgell and the Bernhard-Karling (Vermandois) Carolingian line. New entries are English and Chinese for now and show in English in the other 7 languages until translations land in a follow-up update. Thanks to @pablomarti354, @changrand and @华歆 for the feedback!"
+  },
+  "auto": true
+ },
+ {
   "id": "characters-1.2.2",
   "version": "1.2.2",
   "date": "2026-12-04",
