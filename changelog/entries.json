@@ -1,5 +1,41 @@
 [
  {
+  "id": "ck3-1.9.3",
+  "version": "1.9.3",
+  "date": "2026-12-05",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.9.2",
+  "to": "v1.9.3",
+  "title": {
+   "zh": "提升 Mod 兼容性：移除对伯爵领/建筑窗口与大…",
+   "en": "Compatibility upgrade"
+  },
+  "summary": {
+   "zh": "提升 Mod 兼容性：移除对伯爵领/建筑窗口与大工程规划窗口的整文件覆盖，全面兼容 More Building Slots 等建筑槽与领地界面 Mod，并降低游戏版本更新带来的界面冲突风险。",
+   "en": "Compatibility upgrade: dropped full overrides of the county/building view and Great Project planning window, making the mod compatible with More Building Slots and other holding/building UI mods while reducing patch breakage."
+  },
+  "auto": true
+ },
+ {
+  "id": "ck3-1.9.2",
+  "version": "1.9.2",
+  "date": "2026-12-05",
+  "mod": "3846107142",
+  "repo": "ck3-descriptions-expanded",
+  "from": "v1.9.1",
+  "to": "v1.9.2",
+  "title": {
+   "zh": "新增 2 个家族介绍：兰德诺尔夫家族",
+   "en": "Added 2 house descriptions in all 9 languages"
+  },
+  "summary": {
+   "zh": "新增 2 个家族介绍：兰德诺尔夫家族（意大利南部泰亚诺伯爵一系）与阿盖尔家族（苏格兰索默莱德一系），9 种语言齐全。这是对此前跳过的 116 个家族逐一复查的结果，其余多为游戏中单个名人的家族或找不到可靠史料的分支，暂不收录。感谢 @华歆 反馈！",
+   "en": "Added 2 house descriptions in all 9 languages: the Landenolfidi (the counts of Teano in southern Italy) and the house of Argyll (the family of Somerled). They come from a second review of 116 houses that were previously skipped; the rest are mostly single-person houses or lines without reliable sources and stay without an entry. Thanks to @华歆 for the feedback!"
+  },
+  "auto": true
+ },
+ {
   "id": "ck3-1.9.1",
   "version": "1.9.1",
   "date": "2026-12-05",
